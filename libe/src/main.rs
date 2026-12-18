@@ -9,6 +9,8 @@ use std::{
 use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
+mod window;
+
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
@@ -75,5 +77,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 // 個々に動かしたいものを書く（ウィンドウ生成）
 async fn start() {
-    println!("HEY");
+    let _ = window::open();
 }
