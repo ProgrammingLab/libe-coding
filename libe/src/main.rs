@@ -1,6 +1,5 @@
 use std::{
     env,
-    process::Command,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -8,6 +7,7 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
+use tokio::process::Command;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -31,7 +31,9 @@ impl Drop for Mapping {
         let _ = Command::new("subst").args([&self.0, "/D"]).status();
     }
 }
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     match args.command {
         Commands::Start { drive } => {
@@ -47,21 +49,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let status = Command::new("subst")
                 .arg(&drive_str)
                 .arg(env::current_dir()?)
-                .status()?;
+                .status()
+                .await?;
             if !status.success() {
                 return Err(format!("{} を割り当てることができません", drive_str).into());
             }
             let _mapping = Mapping(drive_str);
 
-            Command::new("cmd")
-                .current_dir("V:\\")
-                .arg("/k")
-                .arg("cls")
-                .status()?;
+            let cmd_task = tokio::spawn(
+                Command::new("cmd")
+                    .current_dir("V:\\")
+                    .arg("/k")
+                    .arg("cls")
+                    .status(),
+            );
+            let start_task = tokio::spawn(start());
 
-            // while running.load(Ordering::SeqCst) {}
+            let res = tokio::try_join!(cmd_task, start_task)?;
+            res.0?;
         }
     }
 
     Ok(())
+}
+
+// 個々に動かしたいものを書く（ウィンドウ生成）
+async fn start() {
+    println!("HEY");
 }
