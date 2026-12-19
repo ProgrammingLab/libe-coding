@@ -1,13 +1,15 @@
 use std::{
     env,
-    fs::File,
-    io::Write,
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
 };
 
+use backend::util_type::{FileSystem, RoomData, StreamerDir, StreamerFile};
 use clap::{Parser, Subcommand};
 use tokio::{process::Command, time::sleep};
 
@@ -39,13 +41,15 @@ enum Commands {
     Run {},
 }
 
-struct Mapping(String);
+struct Mapping(String, String, String);
 
 impl Drop for Mapping {
     fn drop(&mut self) {
         let _ = Command::new("subst").args([&self.0, "/D"]).status();
     }
 }
+
+const URL: &str = "127.0.0.1:3000";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,7 +64,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             })?;
 
             let drive_str = format!("{}:", drive);
-
+            let _ = Command::new("subst")
+                .args([&drive_str, "/D"])
+                .output()
+                .await;
             let status = Command::new("subst")
                 .arg(&drive_str)
                 .arg(env::current_dir()?)
@@ -69,7 +76,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !status.success() {
                 return Err(format!("{} を割り当てることができません", drive_str).into());
             }
-            let _mapping = Mapping(drive_str);
 
             let mut cmd_task = tokio::spawn(
                 Command::new("cmd")
@@ -78,37 +84,60 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // .arg("cls")
                     .status(),
             );
+            let client = reqwest::Client::new();
+            let resp = client
+                .post(format!("http://{}/create-room", URL))
+                .send()
+                .await?;
+            let res: backend::util_type::Room =
+                serde_json::from_str(&resp.text().await.unwrap()).unwrap();
+
+            let mut files: Vec<FileSystem> = Vec::new();
+
+            collect_entries(".", &mut files).unwrap();
+            println!("{:?}", files);
+            let resp = client
+                .post(format!("http://{}/{}/streamer/files", URL, res.code))
+                .json(&RoomData { files })
+                .header("X-Token", &res.token)
+                .send()
+                .await?;
+            println!("code:{}", res.code);
+
+            enable_auto_save().unwrap();
+
+            // let _mapping = Mapping(drive_str, res.code, res.token);
             // let start_task = tokio::spawn(start());
+            let (notify_tx, notify_rx) = mpsc::channel();
+            let mut observe_task = tokio::spawn(observe::observe(URL, res.clone(), notify_tx));
 
             let (tx, rx) = mpsc::channel();
-            let win = window::Window{
+            let win = window::Window {
                 // show_notification: false,
-                pass_number: 123456,
-                notification_pos: Pos2{x: 1500.0, y: 400.0},
+                pass_number: res.code.clone(),
+                notification_pos: Pos2 {
+                    x: 1500.0,
+                    y: 400.0,
+                },
                 rx: rx,
                 msg: String::new(),
             };
             let ctx = Arc::new(OnceLock::<egui::Context>::new());
             let ctx_for_thread = Arc::clone(&ctx);
-            
+
             // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
             thread::spawn(move || {
-                loop{
-                    let sleep_time = time::Duration::from_millis(10);
-                    thread::sleep(sleep_time);
-
-                    let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
-                    if let Some(c) = ctx_for_thread.get(){
+                for cmd in notify_rx {
+                    let _ = tx.send(cmd);
+                    if let Some(c) = ctx_for_thread.get() {
                         c.request_repaint();
                     }
                 }
             });
 
-            let mut observe_task = tokio::spawn(observe::observe());
             let _ = window::open(ctx, win);
 
             // let res = tokio::try_join!(cmd_task)?;
-            
 
             // cmd_task.await??;
             // let res = tokio::try_join!(cmd_task, observe_task)?;
@@ -122,6 +151,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cmd_task.abort();
                 }
             }
+            let _ = client
+                .post(format!("http://{}/{}/streamer/remove_room", URL, res.code))
+                .header("X-Token", &res.token)
+                .send()
+                .await?;
         }
         Commands::Init {} => {
             mugi::init();
@@ -131,6 +165,53 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    Ok(())
+}
+
+fn enable_auto_save() -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new(".vscode/settings.json");
+    let mut settings: serde_json::Map<String, serde_json::Value> = if path.exists() {
+        serde_json::from_str(&fs::read_to_string(path)?)?
+    } else {
+        Default::default()
+    };
+    settings.insert("files.autoSave".into(), "afterDelay".into());
+    settings.insert("files.autoSaveDelay".into(), 1000.into());
+
+    fs::create_dir_all(".vscode")?;
+    fs::write(path, serde_json::to_string_pretty(&settings)?)?;
+    Ok(())
+}
+
+fn collect_entries<P: AsRef<Path>>(root: P, out: &mut Vec<FileSystem>) -> io::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+
+        if observe::IGNORE.contains(&entry.file_name().to_string_lossy().as_ref()) {
+            continue;
+        }
+
+        if file_type.is_file()
+            && let Ok(content) = fs::read_to_string(&path)
+        {
+            out.push(FileSystem::File(StreamerFile {
+                name: path.file_name().unwrap().to_str().unwrap().to_string(),
+                content,
+            }));
+        }
+
+        if file_type.is_dir() {
+            let mut dd: Vec<FileSystem> = Vec::new();
+            collect_entries(&path, &mut dd)?;
+            let d = FileSystem::Dir(StreamerDir {
+                name: path.file_name().unwrap().to_str().unwrap().to_string(),
+                files: dd,
+            });
+            out.push(d);
+        }
+    }
     Ok(())
 }
 

@@ -1,0 +1,5 @@
+fn wow(w) {
+    for i in 0..10 {
+        print(w);
+    }
+}

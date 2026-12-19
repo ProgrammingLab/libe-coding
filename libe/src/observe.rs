@@ -1,104 +1,119 @@
-use std::{fs, path::Path, sync::mpsc};
-
-use notify::{Event, RecursiveMode, Watcher};
-
-use std::ops::ControlFlow;
-
-use futures_util::{SinkExt, StreamExt};
-use tokio_tungstenite::{
-    connect_async,
-    tungstenite::{
-        Utf8Bytes,
-        protocol::{CloseFrame, Message, frame::coding::CloseCode},
-    },
+use std::{
+    io::Write,
+    path::{Component, Path},
+    sync::mpsc::Sender,
 };
 
-const URL: &str = "ws://127.0.0.1:3000/ws";
-const WHO: usize = 1;
+use backend::util_type::{Code, FileChange, Room};
+use futures_util::{SinkExt, StreamExt};
+use notify::{Event, EventKind, RecursiveMode, Watcher};
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{client::IntoClientRequest, protocol::Message},
+};
 
-// pub async fn connect() -> Result<(), Box<dyn std::error::Error>> {
-//     Ok(())
-// }
+use crate::window::AppCommand;
 
-fn process_message(msg: Message, who: usize) -> ControlFlow<(), ()> {
-    match msg {
-        Message::Text(t) => {
-            println!(">>> {who} got str: {t:?}");
-        }
-        Message::Binary(d) => {
-            println!(">>> {who} got {} bytes: {d:?}", d.len());
-        }
-        Message::Close(c) => {
-            if let Some(cf) = c {
-                println!(
-                    ">>> {who} got close with code {} and reason `{}`",
-                    cf.code, cf.reason
-                );
-            } else {
-                println!(">>> {who} somehow got close message without CloseFrame");
-            }
-            return ControlFlow::Break(());
-        }
+pub const IGNORE: [&str; 5] = [".git", "target", "node_modules", ".env", ".vscode"];
 
-        Message::Pong(v) => {
-            println!(">>> {who} got pong with {v:?}");
-        }
-        // Just as with axum server, the underlying tungstenite websocket library
-        // will handle Ping for you automagically by replying with Pong and copying the
-        // v according to spec. But if you need the contents of the pings you can see them here.
-        Message::Ping(v) => {
-            println!(">>> {who} got ping with {v:?}");
-        }
+fn relative_parts(path: &Path, root: &Path) -> Option<Vec<String>> {
+    let parts: Vec<String> = path
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
 
-        Message::Frame(_) => {
-            unreachable!("This is never supposed to happen")
-        }
-    }
-    ControlFlow::Continue(())
+    let ignored = parts.iter().any(|p| IGNORE.contains(&p.as_str()));
+    (!parts.is_empty() && !ignored).then_some(parts)
 }
 
-pub async fn observe() {
-    let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
-    let mut watcher = notify::recommended_watcher(tx).unwrap();
-    watcher
-        .watch(Path::new("."), RecursiveMode::Recursive)
-        .unwrap();
+fn save_super(dir: &Path, code: &str) -> std::io::Result<()> {
+    for n in 1.. {
+        match std::fs::File::create_new(dir.join(format!("{n:03}.mugi"))) {
+            Ok(mut file) => return file.write_all(code.as_bytes()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
 
-    let (ws_stream, _) = connect_async(URL).await.expect("Failed to connect");
+pub async fn observe(url: &str, room: Room, notify: Sender<AppCommand>) {
+    let root = std::env::current_dir().unwrap();
+    let super_dir = root.join("src/super");
+    std::fs::create_dir_all(&super_dir).unwrap();
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<notify::Result<Event>>();
+    let mut watcher = notify::recommended_watcher(move |res| {
+        let _ = tx.send(res);
+    })
+    .unwrap();
+    watcher.watch(&root, RecursiveMode::Recursive).unwrap();
+
+    let mut request = format!("ws://{}/{}/streamer/ws", url, room.code)
+        .into_client_request()
+        .expect("Invalid URL");
+    request
+        .headers_mut()
+        .insert("X-Token", room.token.parse().expect("Invalid token"));
+
+    let (ws_stream, _) = connect_async(request).await.expect("Failed to connect");
     let (mut write, mut read) = ws_stream.split();
-    write
-        .send(Message::Text("hello".into()))
-        .await
-        .expect("うまくいかないね");
 
     let mut send_task = tokio::spawn(async move {
-        for res in rx {
-            match res {
-                Ok(event) => {
-                    let Ok(content) = fs::read_to_string(&event.paths[0]) else {
-                        continue;
-                    };
-                    write.send(Message::Text(content.into())).await.unwrap();
+        while let Some(res) = rx.recv().await {
+            let Ok(event) = res else { continue };
+            if matches!(event.kind, EventKind::Access(_) | EventKind::Remove(_)) {
+                continue;
+            }
+
+            for path in &event.paths {
+                let Some(parts) = relative_parts(path, &root) else {
+                    continue;
+                };
+                let Ok(content) = std::fs::read_to_string(path) else {
+                    continue;
+                };
+
+                let change = FileChange {
+                    path: parts.join("/"),
+                    content,
+                };
+                println!("send: {:?}", change.path);
+
+                let json = serde_json::to_string(&change).unwrap();
+                if let Err(e) = write.send(Message::Text(json.into())).await {
+                    eprintln!("送信失敗してんよ: {e}");
+                    return;
                 }
-                Err(_e) => {}
             }
         }
     });
 
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = read.next().await {
-            if process_message(msg, WHO).is_break() {
-                break;
-            }
+            let text = match msg {
+                Message::Text(text) => text,
+                Message::Close(_) => break,
+                _ => continue,
+            };
+            let Ok(program) = serde_json::from_str::<Code>(text.as_str()) else {
+                continue;
+            };
+            let text = match save_super(&super_dir, &program.code) {
+                Ok(()) => program.code,
+                Err(e) => format!("保存できませんでした、なぜ？: {e}"),
+            };
+            let _ = notify.send(AppCommand::PopUpNotification(text));
         }
     });
 
     tokio::select! {
-        _ = (&mut send_task) => {
-            recv_task.abort();
-        },
-        _ = (&mut recv_task) => {
-            send_task.abort();
-        }
+        _ = &mut send_task => recv_task.abort(),
+        _ = &mut recv_task => send_task.abort(),
     }
 }

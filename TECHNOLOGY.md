@@ -8,6 +8,7 @@
 - SSE
 - Jev
 - OpenAI
+- sqlite
 
 ## frontend
 
@@ -15,6 +16,7 @@
 - Bun
 - Vite
 - React
+- monaco
 
 ## libe
 

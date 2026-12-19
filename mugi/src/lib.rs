@@ -1,24 +1,15 @@
 use inquire::Text;
+use macroquad::input::{KeyCode, MouseButton};
 use macroquad::window::next_frame;
-use macroquad::{color::Color, shapes::draw_circle};
 use rhai::{Engine, EvalAltResult, exported_module};
 use rhai::{FnPtr, plugin::*};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs::File;
-use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::io::Read;
 use std::rc::Rc;
-
-#[export_module]
-mod quad_wrapper {
-    use macroquad::{color::WHITE, text::draw_text, window::next_frame};
-    use rhai::FnPtr;
-
-    pub fn text(s: &str, x: f64, y: f64) {
-        draw_text(s, x as f32, y as f32, 32.0, WHITE);
-    }
-}
+mod enm;
+mod quad_wrapper;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Project {
@@ -41,7 +32,7 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
     let setting: Setting = toml::from_str(&contents).unwrap();
 
     let mut engine = Engine::new();
-    let quad_module = exported_module!(quad_wrapper);
+    let quad_module = exported_module!(quad_wrapper::quad_wrapper);
 
     // macroquadを無理やり使えるようにする
     let app: Rc<RefCell<Option<(String, FnPtr)>>> = Rc::default();
@@ -50,6 +41,17 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
         *app1.borrow_mut() = Some((title.to_string(), function))
     });
     engine.register_global_module(quad_module.into());
+    engine
+        .register_type_with_name::<KeyCode>("KeyCode")
+        .register_static_module("KeyCode", exported_module!(enm::key_code).into());
+    engine
+        .register_type_with_name::<MouseButton>("MouseButton")
+        .register_static_module("MouseButton", exported_module!(enm::mouse_button).into());
+    engine.set_max_operations(10000000);
+    engine.set_max_string_size(1_000_000);
+    engine.set_max_array_size(100_000);
+    engine.set_max_map_size(100_000);
+    register_super(&mut engine)?;
 
     let ast = engine.compile_file(setting.project.main.into())?;
     engine.run_ast(&ast)?;
@@ -58,12 +60,41 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
         return Ok(());
     };
 
+    let mut last = String::new();
     macroquad::Window::new(&title, async move {
         loop {
-            function.call::<Dynamic>(&engine, &ast, ()).unwrap();
+            if let Err(e) = function.call::<Dynamic>(&engine, &ast, ()) {
+                let e = e.to_string();
+                if e != last {
+                    eprintln!("runtime error: {e}");
+                    last = e;
+                }
+            }
             next_frame().await;
         }
     });
+    Ok(())
+}
+
+fn register_super(engine: &mut Engine) -> Result<(), Box<EvalAltResult>> {
+    let mut paths: Vec<std::path::PathBuf> = std::fs::read_dir("./src/super")
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "mugi"))
+        .collect();
+    paths.sort();
+
+    let mut all = rhai::AST::empty();
+    for path in paths {
+        match engine.compile_file(path.clone()) {
+            Ok(ast) => all = all.merge(&ast.clone_functions_only()),
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+    // マジで眠いです。
+    let module = rhai::Module::eval_ast_as_new(rhai::Scope::new(), &all, engine)?;
+    engine.register_static_module("sc", module.into());
     Ok(())
 }
 
