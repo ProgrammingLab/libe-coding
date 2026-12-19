@@ -9,6 +9,7 @@ use std::{
 use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
+mod websocket;
 mod window;
 
 #[derive(Parser, Debug)]
