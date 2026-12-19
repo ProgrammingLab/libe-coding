@@ -1,186 +1,363 @@
 import { Editor } from "@monaco-editor/react";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 
-const url = "http://127.0.0.1:3000/realtime";
+const BASE = "http://localhost:3000";
 
-function App() {
-  const editorRef = useRef(null);
-  const [lang, setLang] = useState("javascript");
-  const [text, setText] = useState("");
-  const eventSourceRef = useRef<EventSource | null>(null);
+type FileChange = { path: string | string[]; content: string };
+type FileMap = Record<string, string>;
+type TreeNode = { name: string; path: string; children?: TreeNode[] };
 
-  const sseHandle = () => {
-    if (eventSourceRef.current) return;
+const toPath = (path: string | string[]) =>
+  (Array.isArray(path) ? path.join("/") : String(path))
+    .replace(/\\/g, "/")
+    .replace(/^(\.?\/)+/, "");
 
-    const eventSource = new EventSource(url);
+const join = (a: string, b: string) => (a && b ? `${a}/${b}` : a || b);
 
-    eventSourceRef.current = eventSource;
+const WRAPPERS = new Set([
+  "File",
+  "Dir",
+  "file",
+  "dir",
+  "files",
+  "dirs",
+  "children",
+  "entries",
+  "items",
+  "contents",
+  "content",
+  "root",
+]);
 
-    eventSource.onmessage = (event) => {
-      setText(event.data);
-    };
-  };
-  sseHandle();
+function collectFiles(node: any, prefix = "", out: FileMap = {}): FileMap {
+  if (Array.isArray(node)) {
+    node.forEach((child) => collectFiles(child, prefix, out));
+    return out;
+  }
+  if (!node || typeof node !== "object") return out;
 
-  function handleEditorDidMount(editor: any, monaco: any) {
-    editorRef.current = editor;
+  let here = prefix;
+  if (node.path != null) {
+    const p = toPath(node.path);
+    here = prefix && p.startsWith(`${prefix}/`) ? p : join(prefix, p);
+  } else if (typeof node.name === "string") {
+    here = join(prefix, node.name);
   }
 
-  function showValue() {
-    alert(
-      (editorRef.current as unknown as { getValue: () => void }).getValue(),
+  if (typeof node.content === "string") {
+    out[here] = node.content;
+    return out;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "path") continue;
+    collectFiles(value, WRAPPERS.has(key) ? here : join(here, key), out);
+  }
+  return out;
+}
+
+function buildTree(paths: string[]): TreeNode[] {
+  const root: TreeNode = { name: "", path: "", children: [] };
+  for (const path of paths) {
+    const parts = path.split("/");
+    let current = root;
+    parts.forEach((name, i) => {
+      const isFile = i === parts.length - 1;
+      let next = current.children!.find(
+        (n) => n.name === name && !n.children === isFile,
+      );
+      if (!next) {
+        next = {
+          name,
+          path: parts.slice(0, i + 1).join("/"),
+          children: isFile ? undefined : [],
+        };
+        current.children!.push(next);
+      }
+      current = next;
+    });
+  }
+  const sort = (nodes: TreeNode[]) => {
+    nodes.sort(
+      (a, b) =>
+        Number(!a.children) - Number(!b.children) ||
+        a.name.localeCompare(b.name),
     );
+    nodes.forEach((n) => n.children && sort(n.children));
+  };
+  sort(root.children!);
+  return root.children!;
+}
+
+function Tree({
+  nodes,
+  selected,
+  onSelect,
+  depth = 0,
+}: {
+  nodes: TreeNode[];
+  selected: string | null;
+  onSelect: (path: string) => void;
+  depth?: number;
+}) {
+  const indent = { paddingLeft: depth * 12 + 8 };
+  return (
+    <>
+      {nodes.map((node) =>
+        node.children ? (
+          <details key={`d:${node.path}`} open>
+            <summary
+              style={indent}
+              className="cursor-pointer truncate py-0.5 hover:bg-gray-800"
+            >
+              {node.name}
+            </summary>
+            <Tree
+              nodes={node.children}
+              selected={selected}
+              onSelect={onSelect}
+              depth={depth + 1}
+            />
+          </details>
+        ) : (
+          <button
+            key={`f:${node.path}`}
+            onClick={() => onSelect(node.path)}
+            style={indent}
+            title={node.path}
+            className={`block w-full truncate py-0.5 text-left ${
+              node.path === selected
+                ? "bg-blue-900 text-white"
+                : "hover:bg-gray-800"
+            }`}
+          >
+            {node.name}
+          </button>
+        ),
+      )}
+    </>
+  );
+}
+
+const LANGUAGES = [
+  "plaintext",
+  "json",
+  "abap",
+  "apex",
+  "azcli",
+  "bat",
+  "bicep",
+  "cameligo",
+  "clojure",
+  "coffeescript",
+  "c",
+  "cpp",
+  "csharp",
+  "csp",
+  "css",
+  "cypher",
+  "dart",
+  "dockerfile",
+  "ecl",
+  "elixir",
+  "flow9",
+  "fsharp",
+  "freemarker2",
+  "freemarker2.tag-angle.interpolation-dollar",
+  "freemarker2.tag-bracket.interpolation-dollar",
+  "freemarker2.tag-angle.interpolation-bracket",
+  "freemarker2.tag-bracket.interpolation-bracket",
+  "freemarker2.tag-auto.interpolation-dollar",
+  "freemarker2.tag-auto.interpolation-bracket",
+  "go",
+  "graphql",
+  "handlebars",
+  "hcl",
+  "html",
+  "ini",
+  "java",
+  "javascript",
+  "julia",
+  "kotlin",
+  "less",
+  "lexon",
+  "lua",
+  "liquid",
+  "m3",
+  "markdown",
+  "mdx",
+  "mips",
+  "msdax",
+  "mysql",
+  "objective-c",
+  "pascal",
+  "pascaligo",
+  "perl",
+  "pgsql",
+  "php",
+  "pla",
+  "postiats",
+  "powerquery",
+  "powershell",
+  "proto",
+  "pug",
+  "python",
+  "qsharp",
+  "r",
+  "razor",
+  "redis",
+  "redshift",
+  "restructuredtext",
+  "ruby",
+  "rust",
+  "sb",
+  "scala",
+  "scheme",
+  "scss",
+  "shell",
+  "sol",
+  "aes",
+  "sparql",
+  "sql",
+  "st",
+  "swift",
+  "systemverilog",
+  "verilog",
+  "tcl",
+  "twig",
+  "typescript",
+  "typespec",
+  "vb",
+  "wgsl",
+  "xml",
+  "yaml",
+];
+
+function App() {
+  const code = new URLSearchParams(window.location.search).get("code");
+
+  const editorRef = useRef<{ getValue: () => string } | null>(null);
+  const [lang, setLang] = useState("javascript");
+  const [dir, setDir] = useState<any>(null);
+  const [changes, setChanges] = useState<FileMap>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!code) return;
+    let alive = true;
+
+    const fetchDir = async () => {
+      setChanges({});
+      try {
+        const res = await fetch(`${BASE}/${code}/viewer/dir`);
+        if (!res.ok) throw new Error(`error${res.status}`);
+        const data = await res.json();
+        if (!alive) return;
+        setDir(data);
+        setError(null);
+      } catch (e) {
+        if (alive) setError(String(e));
+      }
+    };
+
+    const es = new EventSource(`${BASE}/${code}/viewer/realtime`);
+    es.onopen = fetchDir;
+    es.onerror = () => setError("接続できませんでした");
+    es.addEventListener("resync", fetchDir);
+    es.addEventListener("change", (e) => {
+      const change: FileChange = JSON.parse(e.data);
+      const path = toPath(change.path);
+      setChanges((prev) => ({ ...prev, [path]: change.content }));
+      setSelected((prev) => prev ?? path);
+    });
+
+    return () => {
+      alive = false;
+      es.close();
+    };
+  }, [code]);
+
+  const files = useMemo(
+    () => ({ ...collectFiles(dir), ...changes }),
+    [dir, changes],
+  );
+  const tree = useMemo(() => buildTree(Object.keys(files)), [files]);
+
+  function showValue() {
+    alert(editorRef.current?.getValue());
+  }
+
+  if (!code) {
+    return <p>?code=xxxxxx</p>;
   }
 
   return (
-    <>
-      <div className="flex bg-black w-screen h-screen">
-        <div className=" border-blue-900">
+    <div className="fixed inset-0 flex bg-black text-left text-sm text-gray-300">
+      <aside className="w-60 shrink-0 overflow-auto border-r border-blue-900">
+        <div className="px-2 py-2 font-semibold ">エクスプローラー</div>
+        {error && <p className="px-2 py-1 text-red-400">{error}</p>}
+        <Tree nodes={tree} selected={selected} onSelect={setSelected} />
+        {dir && tree.length === 0 && (
+          <div className="px-2">
+            <p className="text-red-400">ファイルを読み取れませんでした</p>
+            <pre className="whitespace-pre-wrap break-all text-xs">
+              {JSON.stringify(dir, null, 2).slice(0, 2000)}
+            </pre>
+          </div>
+        )}
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col border-r border-blue-900">
+        <div className="flex h-10 shrink-0 items-center truncate px-4 text-gray-300">
+          {selected ?? "ファイルを選択してください"}
+        </div>
+        <div className="min-h-0 flex-1">
+          {selected && (
+            <Editor
+              path={selected}
+              value={files[selected] ?? ""}
+              options={{ readOnly: true, automaticLayout: true }}
+              theme="vs-dark"
+            />
+          )}
+        </div>
+      </main>
+
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center justify-between px-2">
           <select
             id="lang"
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            className="text-blue-300 border-blue-900 bg-black py-2 px-4"
+            className="min-w-0 border-blue-900 bg-black px-2 py-1 text-gray-300"
           >
-            <option value="plaintext">plaintext</option>
-            <option value="json">json</option>
-            <option value="abap">abap</option>
-            <option value="apex">apex</option>
-            <option value="azcli">azcli</option>
-            <option value="bat">bat</option>
-            <option value="bicep">bicep</option>
-            <option value="cameligo">cameligo</option>
-            <option value="clojure">clojure</option>
-            <option value="coffeescript">coffeescript</option>
-            <option value="c">c</option>
-            <option value="cpp">cpp</option>
-            <option value="csharp">csharp</option>
-            <option value="csp">csp</option>
-            <option value="css">css</option>
-            <option value="cypher">cypher</option>
-            <option value="dart">dart</option>
-            <option value="dockerfile">dockerfile</option>
-            <option value="ecl">ecl</option>
-            <option value="elixir">elixir</option>
-            <option value="flow9">flow9</option>
-            <option value="fsharp">fsharp</option>
-            <option value="freemarker2">freemarker2</option>
-            <option value="freemarker2.tag-angle.interpolation-dollar">
-              freemarker2.tag-angle.interpolation-dollar
-            </option>
-            <option value="freemarker2.tag-bracket.interpolation-dollar">
-              freemarker2.tag-bracket.interpolation-dollar
-            </option>
-            <option value="freemarker2.tag-angle.interpolation-bracket">
-              freemarker2.tag-angle.interpolation-bracket
-            </option>
-            <option value="freemarker2.tag-bracket.interpolation-bracket">
-              freemarker2.tag-bracket.interpolation-bracket
-            </option>
-            <option value="freemarker2.tag-auto.interpolation-dollar">
-              freemarker2.tag-auto.interpolation-dollar
-            </option>
-            <option value="freemarker2.tag-auto.interpolation-bracket">
-              freemarker2.tag-auto.interpolation-bracket
-            </option>
-            <option value="go">go</option>
-            <option value="graphql">graphql</option>
-            <option value="handlebars">handlebars</option>
-            <option value="hcl">hcl</option>
-            <option value="html">html</option>
-            <option value="ini">ini</option>
-            <option value="java">java</option>
-            <option value="javascript">javascript</option>
-            <option value="julia">julia</option>
-            <option value="kotlin">kotlin</option>
-            <option value="less">less</option>
-            <option value="lexon">lexon</option>
-            <option value="lua">lua</option>
-            <option value="liquid">liquid</option>
-            <option value="m3">m3</option>
-            <option value="markdown">markdown</option>
-            <option value="mdx">mdx</option>
-            <option value="mips">mips</option>
-            <option value="msdax">msdax</option>
-            <option value="mysql">mysql</option>
-            <option value="objective-">objective-c</option>
-            <option value="pascal">pascal</option>
-            <option value="pascaligo">pascaligo</option>
-            <option value="perl">perl</option>
-            <option value="pgsql">pgsql</option>
-            <option value="php">php</option>
-            <option value="pla">pla</option>
-            <option value="postiats">postiats</option>
-            <option value="powerquery">powerquery</option>
-            <option value="powershell">powershell</option>
-            <option value="proto">proto</option>
-            <option value="pug">pug</option>
-            <option value="python">python</option>
-            <option value="qsharp">qsharp</option>
-            <option value="r">r</option>
-            <option value="razor">razor</option>
-            <option value="redis">redis</option>
-            <option value="redshift">redshift</option>
-            <option value="restructuredtext">restructuredtext</option>
-            <option value="ruby">ruby</option>
-            <option value="rust">rust</option>
-            <option value="sb">sb</option>
-            <option value="scala">scala</option>
-            <option value="scheme">scheme</option>
-            <option value="scss">scss</option>
-            <option value="shell">shell</option>
-            <option value="sol">sol</option>
-            <option value="aes">aes</option>
-            <option value="sparql">sparql</option>
-            <option value="sql">sql</option>
-            <option value="st">st</option>
-            <option value="swift">swift</option>
-            <option value="systemverilog">systemverilog</option>
-            <option value="verilog">verilog</option>
-            <option value="tcl">tcl</option>
-            <option value="twig">twig</option>
-            <option value="typescript">typescript</option>
-            <option value="typespec">typespec</option>
-            <option value="vb">vb</option>
-            <option value="wgsl">wgsl</option>
-            <option value="xml">xml</option>
-            <option value="yaml">yaml</option>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
           </select>
-
-          <Editor
-            height="90vh"
-            width="50vw"
-            language={lang}
-            defaultValue="// write your super characters here."
-            onMount={handleEditorDidMount}
-            theme="vs-dark"
-          />
-        </div>
-        <div>
           <button
             onClick={showValue}
-            className="bg-transparent text-blue-700 font-semibold hover:text-white py-2 px-4 border border-blue-900 hover:border-blue-500  rounded"
+            className="shrink-0 rounded border border-blue-900 bg-transparent px-4 py-1 font-semibold  hover:text-white"
           >
-            スパチャを送る
+            コードを送信！
           </button>
+        </div>
+        <div className="min-h-0 flex-1">
           <Editor
-            height="90vh"
-            width="50vw"
-            defaultLanguage="rhai"
-            defaultValue={`fn run(a) {
-    let b = a + 1;
-    print("Hello world! a = " + a);
-}
-run(10);
-`}
-            value={text}
-            options={{ readOnly: true }}
+            language={lang}
+            defaultValue="// write your super characters here."
+            onMount={(editor) => {
+              editorRef.current = editor;
+            }}
+            options={{ automaticLayout: true }}
             theme="vs-dark"
           />
         </div>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }
 

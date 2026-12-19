@@ -1,13 +1,15 @@
 use std::{
     env,
-    fs::File,
-    io::Write,
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
 };
 
+use backend::util_type::{FileSystem, RoomData, StreamerDir, StreamerFile};
 use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
@@ -32,13 +34,15 @@ enum Commands {
     Run {},
 }
 
-struct Mapping(String);
+struct Mapping(String, String, String);
 
 impl Drop for Mapping {
     fn drop(&mut self) {
         let _ = Command::new("subst").args([&self.0, "/D"]).status();
     }
 }
+
+const URL: &str = "127.0.0.1:3000";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -62,7 +66,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !status.success() {
                 return Err(format!("{} を割り当てることができません", drive_str).into());
             }
-            let _mapping = Mapping(drive_str);
 
             let mut cmd_task = tokio::spawn(
                 Command::new("cmd")
@@ -71,8 +74,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // .arg("cls")
                     .status(),
             );
+            let client = reqwest::Client::new();
+            let resp = client
+                .post(format!("http://{}/create-room", URL))
+                .send()
+                .await?;
+            let res: backend::util_type::Room =
+                serde_json::from_str(&resp.text().await.unwrap()).unwrap();
+
+            let mut files: Vec<FileSystem> = Vec::new();
+            collect_entries(".", &mut files).unwrap();
+            println!("{:?}", files);
+            let resp = client
+                .post(format!("http://{}/{}/streamer/files", URL, res.code))
+                .json(&RoomData { files })
+                .header("X-Token", &res.token)
+                .send()
+                .await?;
+            println!("code:{}", res.code);
+
+            // let _mapping = Mapping(drive_str, res.code, res.token);
             // let start_task = tokio::spawn(start());
-            let mut observe_task = tokio::spawn(observe::observe());
+            let mut observe_task = tokio::spawn(observe::observe(URL, res.clone()));
             let _ = window::open();
 
             // cmd_task.await??;
@@ -87,6 +110,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cmd_task.abort();
                 }
             }
+            let _ = client
+                .post(format!("http://{}/{}/streamer/remove_room", URL, res.code))
+                .header("X-Token", &res.token)
+                .send()
+                .await?;
         }
         Commands::Init {} => {
             mugi::init();
@@ -96,6 +124,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    Ok(())
+}
+
+fn collect_entries<P: AsRef<Path>>(root: P, out: &mut Vec<FileSystem>) -> io::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+
+        if file_type.is_file() {
+            out.push(FileSystem::File(StreamerFile {
+                name: path.file_name().unwrap().to_str().unwrap().to_string(),
+                content: fs::read_to_string(&path).unwrap(),
+            }));
+        }
+
+        if file_type.is_dir() {
+            let mut dd: Vec<FileSystem> = Vec::new();
+            collect_entries(&path, &mut dd)?;
+            let d = FileSystem::Dir(StreamerDir {
+                name: path.file_name().unwrap().to_str().unwrap().to_string(),
+                files: dd,
+            });
+            out.push(d);
+        }
+    }
     Ok(())
 }
 

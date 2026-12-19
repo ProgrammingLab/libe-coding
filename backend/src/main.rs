@@ -1,32 +1,97 @@
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+
 use axum::{
-    Router,
+    Extension, Router,
     extract::{
-        WebSocketUpgrade,
+        DefaultBodyLimit, Request, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    http::HeaderValue,
-    response::{Html, IntoResponse},
+    http::{HeaderMap, HeaderValue, StatusCode},
+    middleware::{self, Next},
+    response::{Html, IntoResponse, Response},
     routing::{any, get, post},
 };
 use dotenvy::dotenv;
+use sqlx::SqlitePool;
+use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
 
+use crate::util_type::{FileChange, RoomData};
+
+mod database;
+mod room;
 mod sse;
+mod streamer;
 mod translate;
+mod util_type;
+mod viewer;
 mod websocket;
+
+struct State {
+    pub db: database::Database,
+    pub room: Arc<Mutex<HashMap<String, RoomData>>>,
+    pub channels: Mutex<HashMap<String, broadcast::Sender<FileChange>>>,
+}
+
+impl State {
+    pub fn channel(&self, code: &str) -> broadcast::Sender<FileChange> {
+        self.channels
+            .lock()
+            .unwrap()
+            .entry(code.to_string())
+            .or_insert_with(|| broadcast::channel(256).0)
+            .clone()
+    }
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().expect(".env file not found");
 
     let origins = ["http://localhost:5173".parse::<HeaderValue>().unwrap()];
+    let state = State {
+        db: database::Database::new().await?,
+        room: Arc::new(Mutex::new(HashMap::new())),
+        channels: Mutex::new(HashMap::new()),
+    };
+
+    // let app = Router::new()
+    //     .route("/", get(handler))
+    //     .route("/ws", any(websocket::websocket_handler))
+    //     .route("/translate", post(translate::translator_handler))
+    //     .route("/realtime", get(sse::sse_handler))
+    //     .layer(CorsLayer::new().allow_origin(origins))
+    //     .layer(Extension(Arc::new(state)));
+
+    let streamer_routes = Router::new()
+        .route("/{code}/streamer/files", post(streamer::post_files))
+        .route("/{code}/streamer/ws", any(streamer::websocket_handler))
+        .route("/{code}/streamer/remove-room", post(streamer::remove_room));
+    // .layer(middleware::from_fn(token_middleware));
+
+    let viewer_routes = Router::new()
+        .route("/{code}/viewer/dir", get(viewer::get_dir))
+        .route("/{code}/viewer/realtime", get(viewer::sse_handler))
+        .route("/{code}/viewer/translate", post(viewer::translator_handler))
+        .route(
+            "/{code}/viewer/super-characters",
+            post(viewer::super_characters),
+        );
 
     let app = Router::new()
-        .route("/", get(handler))
-        .route("/ws", any(websocket::websocket_handler))
-        .route("/translate", post(translate::translator_handler))
-        .route("/realtime", get(sse::sse_handler))
-        .layer(CorsLayer::new().allow_origin(origins));
+        // .route("/{code}/streamer/files", post(streamer::post_files))
+        .route("/create-room", post(room::create_room))
+        // .route("/ws", any(websocket::websocket_handler))
+        // .route("/translate", post(translate::translator_handler))
+        // .route("/realtime", get(sse::sse_handler))
+        .merge(streamer_routes)
+        .merge(viewer_routes)
+        .layer(CorsLayer::new().allow_origin(origins))
+        .layer(Extension(Arc::new(state)))
+        .layer(DefaultBodyLimit::max(50 * 1024 * 1024));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
         .await
