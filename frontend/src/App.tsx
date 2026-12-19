@@ -125,11 +125,10 @@ function Tree({
             onClick={() => onSelect(node.path)}
             style={indent}
             title={node.path}
-            className={`block w-full truncate py-0.5 text-left ${
-              node.path === selected
-                ? "bg-blue-900 text-white"
-                : "hover:bg-gray-800"
-            }`}
+            className={`block w-full truncate py-0.5 text-left ${node.path === selected
+              ? "bg-blue-900 text-white"
+              : "hover:bg-gray-800"
+              }`}
           >
             {node.name}
           </button>
@@ -141,6 +140,7 @@ function Tree({
 
 const LANGUAGES = [
   "plaintext",
+  "mugi",
   "json",
   "abap",
   "apex",
@@ -242,6 +242,8 @@ function App() {
   const [changes, setChanges] = useState<FileMap>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [codeToGo, setCodeToGo] = useState("");
+
 
   useEffect(() => {
     if (!code) return;
@@ -289,7 +291,14 @@ function App() {
   }
 
   if (!code) {
-    return <p>?code=xxxxxx</p>;
+    return (
+      <div className="bg-red-800 w-screen h-screen">
+        <h1 className="text-9xl text-center align-middle font-bold text-orange-400 ">?code=xxxxxx</h1>
+        <h2 className="text-7xl text-center align-middle font-bold text-orange-400 ">↓↓配信コード↓↓</h2>
+        <input type="text" onChange={e => setCodeToGo(e.target.value)} id="uow" name="uow" required minLength={100} maxLength={100} size={10} className="text-center w-screen text-9xl bg-white" /><br />
+        <button onClick={() => { window.location.assign(`/?code=${codeToGo}`); }} className="text-center w-screen text-7xl bg-black text-yellow-300 hover:bg-gray-400">Go!</button>
+      </div>
+    );
   }
 
   return (
