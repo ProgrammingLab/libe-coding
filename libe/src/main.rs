@@ -84,7 +84,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let win = window::Window{
                 // show_notification: false,
                 pass_number: 123456,
-                notification_pos: Pos2{x: 1500.0, y: 800.0},
+                notification_pos: Pos2{x: 1500.0, y: 400.0},
                 rx: rx,
                 msg: String::new(),
             };
@@ -94,7 +94,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
             thread::spawn(move || {
                 loop{
-                    let sleep_time = time::Duration::from_millis(7000);
+                    let sleep_time = time::Duration::from_millis(10);
                     thread::sleep(sleep_time);
 
                     let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));

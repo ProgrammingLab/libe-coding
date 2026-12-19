@@ -1,3 +1,4 @@
+use eframe::egui::WidgetText::RichText;
 use eframe::egui::{self, Pos2};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
@@ -8,7 +9,8 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window ) -> eframe::Resul
     let options = eframe::NativeOptions{
         // [TODO]: 表示位置を調整
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([320.0, 240.0]),
+            .with_inner_size([280.0, 240.0])
+            .with_position([1500.0, 50.0]),
             //.with_resizable(false),
             // .with_decorations(false),
         ..Default::default()
@@ -22,6 +24,7 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window ) -> eframe::Resul
             //     pass_number: 101010,
             //     notification_pos: Pos2 { x: 500.0, y: 500.0 },
             // };
+            egui_extras::install_image_loaders(&cc.egui_ctx);
             let _ = ctx.set(cc.egui_ctx.clone());
             Ok(Box::<Window>::new(window))
         }),
@@ -43,13 +46,21 @@ pub struct Window{
 impl eframe::App for Window{
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame){
         
+        // ui.all_styles_mut(|style|{
+        //     style.text_styles.insert(
+        //         egui::TextStyle::Heading,
+        //         egui::FontId { size: 100.0, family: egui::FontFamily::Proportional },
+        //     );
+        // });
+        // ui.set_pixels_per_point(10.0);
         egui::CentralPanel::default()
             .show(ui, |ui|{
-                ui.heading(format!("部屋番号: {}", self.pass_number));
-                // let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
-                // if area.drag_started_by(egui::PointerButton::Primary) {
-                //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                // }
+                ui.vertical_centered(|ui| {
+                    ui.heading(egui::RichText::new(format!("部屋番号 {}", self.pass_number)).size(100.0));
+                    // ui.image(egui::include_image!(
+                    //     "../assets/images/qrcode.png"
+                    // ));
+                });
             }
         );
 
@@ -59,7 +70,7 @@ impl eframe::App for Window{
             egui::ViewportBuilder::default()
                 .with_title("通知 - libe")
                 .with_position(self.notification_pos)
-                .with_inner_size([200.0, 100.0]),
+                .with_inner_size([280.0, 500.0]),
                 //.with_always_on_top()
                 //.with_decorations(false),
                 //.with_resizable(false),
@@ -68,34 +79,37 @@ impl eframe::App for Window{
                 // if area.drag_started_by(egui::PointerButton::Primary) {
                 //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                 // }
-                egui::Panel::top("notification").show(ui, |ui|{
-                    ui.label("通知");
-                    // let area = ui.interact(
-                    //     ui.max_rect(),
-                    //     ui.scope_id().with("drag"),
-                    //     egui::Sense::click_and_drag(),
-                    // );
-                    // if area.drag_started_by(egui::PointerButton::Primary) {
-                    //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                    // }
-                });
-                egui::CentralPanel::default()
-                    .show(ui, |ui|{
-                        // ui.label("通知");
-                        ui.label(&self.msg);
-                        if ui.input(|i| i.viewport().close_requested()){
-                            // ここが呼ばれることある？
-                        }
-                        // let area = ui.interact(
-                        //     ui.max_rect(),
-                        //     ui.scope_id().with("drag"),
-                        //     egui::Sense::click_and_drag(),
-                        // );
-                        // if area.drag_started_by(egui::PointerButton::Primary) {
-                        //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                        // }
+                    egui::Panel::top("notification").show(ui, |ui|{
+                        // aui.all_styles_mut(|style|{
+                        //     style.text_styles.insert(
+                        //         egui::TextStyle::Heading,
+                        //         egui::FontId::default(),
+                        //     );  
+                        // });
+                        ui.label("通知");
                     }
                 );
+                egui::CentralPanel::default()
+                    .show(ui, |ui|{
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui|{
+                                ui.label(&self.msg);
+                            });
+                            // ui.label("通知");
+                            
+                            if ui.input(|i| i.viewport().close_requested()){
+                                // ここが呼ばれることある？
+                            }
+                            // let area = ui.interact(
+                            //     ui.max_rect(),
+                            //     ui.scope_id().with("drag"),
+                            //     egui::Sense::click_and_drag(),
+                            // );
+                            // if area.drag_started_by(egui::PointerButton::Primary) {
+                            //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                            // }
+                });
             },
         );
 
@@ -110,7 +124,7 @@ impl eframe::App for Window{
 impl Window{
     fn popup(&mut self, msg: String){
         // self.show_notification = true;
-        self.msg += (msg + "\n").as_str();
+        self.msg = msg + "\n" + self.msg.as_str();
     }
 }
 
