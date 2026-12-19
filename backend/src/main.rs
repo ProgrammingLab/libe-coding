@@ -5,14 +5,21 @@ use axum::{
         ws::{Message, WebSocket},
     },
     response::{Html, IntoResponse},
-    routing::{any, get},
+    routing::{any, get, post},
 };
+use dotenvy::dotenv;
+
+mod translate;
+mod websocket;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenv().expect(".env file not found");
+
     let app = Router::new()
         .route("/", get(handler))
-        .route("/ws", any(websocket_handler));
+        .route("/ws", any(websocket::websocket_handler))
+        .route("/translate", post(translate::translator_handler));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
         .await
@@ -26,23 +33,23 @@ async fn handler() -> Html<&'static str> {
     Html("<h1>Hello, World!</h1>")
 }
 
-async fn websocket_handler(ws: WebSocketUpgrade) -> impl IntoResponse {
-    ws.on_upgrade(handle_socket)
-}
+// async fn websocket_handler(ws: WebSocketUpgrade) -> impl IntoResponse {
+//     ws.on_upgrade(handle_socket)
+// }
 
-async fn handle_socket(mut socket: WebSocket) {
-    while let Some(msg) = socket.recv().await {
-        if let Ok(msg) = msg {
-            if let Message::Text(text) = msg {
-                println!("Client sent: {}", text);
-                socket
-                    .send(Message::Text(format!("You said: {}", text).into()))
-                    .await
-                    .unwrap();
-            }
-        } else {
-            println!("Client disconnected");
-            return;
-        }
-    }
-}
+// async fn handle_socket(mut socket: WebSocket) {
+//     while let Some(msg) = socket.recv().await {
+//         if let Ok(msg) = msg {
+//             if let Message::Text(text) = msg {
+//                 println!("Client sent: {}", text);
+//                 socket
+//                     .send(Message::Text(format!("You said: {}", text).into()))
+//                     .await
+//                     .unwrap();
+//             }
+//         } else {
+//             println!("Client disconnected");
+//             return;
+//         }
+//     }
+// }
