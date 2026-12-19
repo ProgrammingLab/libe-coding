@@ -7,9 +7,16 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use tokio::process::Command;
+use tokio::{process::Command, time::sleep};
 
 mod window;
+
+use eframe::egui::{self, Pos2};
+use std::sync::mpsc::{self, Receiver};
+
+use std::sync::OnceLock;
+use std::thread;
+use std::time;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -66,7 +73,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .status(),
             );
             // let start_task = tokio::spawn(start());
-            let _ = window::open();
+
+            let (tx, rx) = mpsc::channel();
+            let win = window::Window{
+                show_notification: false,
+                pass_number: 123456,
+                notification_pos: Pos2{x: 500.0, y: 500.0},
+                rx: rx
+            };
+            let ctx = Arc::new(OnceLock::<egui::Context>::new());
+            let ctx_for_thread = Arc::clone(&ctx);
+            
+            thread::spawn(move || {
+                let sleep_time = time::Duration::from_millis(5000);
+                thread::sleep(sleep_time);
+
+                let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
+                if let Some(c) = ctx_for_thread.get(){
+                    c.request_repaint();
+                }
+            });
+
+            let _ = window::open(ctx, win);
 
             let _ = cmd_task.await?;
             // let res = tokio::try_join!(cmd_task)?;
