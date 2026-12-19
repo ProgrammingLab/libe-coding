@@ -9,8 +9,8 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window ) -> eframe::Resul
     let options = eframe::NativeOptions{
         // [TODO]: 表示位置を調整
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([280.0, 240.0])
-            .with_position([1500.0, 50.0]),
+            .with_inner_size([450.0, 240.0])
+            .with_position([1400.0, 50.0]),
             //.with_resizable(false),
             // .with_decorations(false),
         ..Default::default()
@@ -56,7 +56,7 @@ impl eframe::App for Window{
         egui::CentralPanel::default()
             .show(ui, |ui|{
                 ui.vertical_centered(|ui| {
-                    ui.heading(egui::RichText::new(format!("部屋番号 {}", self.pass_number)).size(100.0));
+                    ui.heading(egui::RichText::new(format!("部屋番号 {}", self.pass_number)).size(75.0));
                     // ui.image(egui::include_image!(
                     //     "../assets/images/qrcode.png"
                     // ));
@@ -86,7 +86,8 @@ impl eframe::App for Window{
                         //         egui::FontId::default(),
                         //     );  
                         // });
-                        ui.label("通知");
+                        ui.set_pixels_per_point(1.25);
+                        ui.heading("通知");
                     }
                 );
                 egui::CentralPanel::default()
