@@ -5,6 +5,9 @@ pub mod quad_wrapper {
     use macroquad::prelude as mp;
     use std::collections::HashSet;
 
+    // begin option
+    // end option
+
     // begin color
     pub const LIGHTGRAY: mp::Color = mp::LIGHTGRAY;
     pub const GRAY: mp::Color = mp::GRAY;
@@ -105,12 +108,12 @@ pub mod quad_wrapper {
         mp::is_any_key_down()
     }
 
-    pub fn get_char_pressed() -> Option<char> {
-        mp::get_char_pressed()
+    pub fn get_char_pressed() -> char {
+        mp::get_char_pressed().unwrap_or(char::MIN)
     }
 
-    pub fn get_last_key_pressed() -> Option<mp::KeyCode> {
-        mp::get_last_key_pressed()
+    pub fn get_last_key_pressed() -> mp::KeyCode {
+        mp::get_last_key_pressed().unwrap_or(mp::KeyCode::Unknown)
     }
 
     pub fn get_keys_pressed() -> HashSet<mp::KeyCode> {
@@ -162,6 +165,20 @@ pub mod quad_wrapper {
     // }
 
     // end input
+
+    // begin math
+    pub const fn vec2(x: f64, y: f64) -> mp::Vec2 {
+        mp::vec2(x as f32, y as f32)
+    }
+
+    pub const fn get_x_vec2(v: mp::Vec2) -> f64 {
+        v.x as f64
+    }
+
+    pub const fn get_y_vec2(v: mp::Vec2) -> f64 {
+        v.y as f64
+    }
+    // end math
 
     // begin rand
 
@@ -410,12 +427,13 @@ pub mod quad_wrapper {
         mp::draw_text_ex(text, x as f32, y as f32, params)
     }
 
+    // line_distance_factorを指定したくなければ負にする。
     pub fn draw_multiline_text(
         text: &str,
         x: f64,
         y: f64,
         font_size: f64,
-        line_distance_factor: Option<f64>,
+        line_distance_factor: f64,
         color: mp::Color,
     ) -> mp::TextDimensions {
         mp::draw_multiline_text(
@@ -423,16 +441,21 @@ pub mod quad_wrapper {
             x as f32,
             y as f32,
             font_size as f32,
-            line_distance_factor.map(|uow| uow as f32),
+            if line_distance_factor >= 0.0 {
+                Some(line_distance_factor as f32)
+            } else {
+                None
+            },
             color,
         )
     }
 
+    // line_distance_factorを指定したくなければ負にする。
     pub fn draw_multiline_text_ex(
         text: &str,
         mut x: f64,
         mut y: f64,
-        line_distance_factor: Option<f64>,
+        line_distance_factor: f64,
         params: mp::TextParams,
     ) -> mp::TextDimensions {
         let mut xf32 = x as f32;
@@ -442,7 +465,11 @@ pub mod quad_wrapper {
             text,
             xf32,
             yf32,
-            line_distance_factor.map(|uow| uow as f32),
+            if line_distance_factor >= 0.0 {
+                Some(line_distance_factor as f32)
+            } else {
+                None
+            },
             params,
         );
 
@@ -454,49 +481,54 @@ pub mod quad_wrapper {
 
     pub fn get_text_center(
         text: &str,
-        font: Option<&mp::Font>,
+        // font: Option<&mp::Font>, // フォントとか、ねーから！
         font_size: u16,
         font_scale: f64,
         rotation: f64,
     ) -> mp::Vec2 {
-        mp::get_text_center(text, font, font_size, font_scale as f32, rotation as f32)
+        mp::get_text_center(text, None, font_size, font_scale as f32, rotation as f32)
     }
 
     pub fn measure_text(
         text: &str,
-        font: Option<&mp::Font>,
+        // font: Option<&mp::Font>, // フォントとか、ねーから！
         font_size: u16,
         font_scale: f64,
     ) -> mp::TextDimensions {
-        mp::measure_text(text, font, font_size, font_scale as f32)
+        mp::measure_text(text, None, font_size, font_scale as f32)
     }
 
+    // line_distance_factorを指定したくなければ負にする。
     pub fn measure_multiline_text(
         text: &str,
-        font: Option<&mp::Font>,
+        // font: Option<&mp::Font>, // フォントとか、ねーから！
         font_size: u16,
         font_scale: f64,
-        line_distance_factor: Option<f64>,
+        line_distance_factor: f64,
     ) -> mp::TextDimensions {
         mp::measure_multiline_text(
             text,
-            font,
+            None,
             font_size,
             font_scale as f32,
-            line_distance_factor.map(|uow| uow as f32),
+            if line_distance_factor >= 0.0 {
+                Some(line_distance_factor as f32)
+            } else {
+                None
+            },
         )
     }
 
     pub fn wrap_text(
         text: &str,
-        font: Option<&mp::Font>,
+        // font: Option<&mp::Font>, // フォントとか、ねーから！
         font_size: u16,
         font_scale: f64,
         maximum_line_length: f64,
     ) -> String {
         mp::wrap_text(
             text,
-            font,
+            None,
             font_size,
             font_scale as f32,
             maximum_line_length as f32,

@@ -5,6 +5,10 @@ let x = ();
 let y = ();
 let speed = 1000.0;
 
+let v = vec2(10.0, 20.0);
+print(get_x_vec2(v));
+print(get_y_vec2(v));
+
 game_loop("TITLE", || {
     // only first
     if flag_to_init {
