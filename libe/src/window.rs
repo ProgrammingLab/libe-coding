@@ -1,4 +1,4 @@
-use eframe::{App, CreationContext, egui::{self, Pos2}};
+use eframe::egui::{self, Pos2};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -32,66 +32,90 @@ pub enum AppCommand{
 
 // #[derive(Default)]
 pub struct Window{
-    pub show_notification: bool,  // 通知を表示しているか
-    pub pass_number: i32,         // 部屋番号
-    pub notification_pos: Pos2,   // 通知のウィンドウの座標
-    pub rx: Receiver<AppCommand>, // 外部からのリクエスト
-    pub close_at: Instant,        // 通知の閉じる時間
-    pub msg: String,              // 
+    pub pass_number: i32,           // 部屋番号
+    pub notification_pos: Pos2,     // 通知のウィンドウの座標
+    pub rx: Receiver<AppCommand>,   // 外部からのリクエスト
+    pub close_at: Option<Instant>,  // 通知の閉じる時間
+    pub msg: String,                // 
 }
 
 impl eframe::App for Window{
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame){
+        let show: bool = matches!(self.close_at, Some(val) if val >= Instant::now()); // 表示するか
+        
         egui::CentralPanel::default().show(ui, |ui|{
             ui.heading(format!("部屋番号: {}", self.pass_number));
-            ui.checkbox(
-                &mut self.show_notification,
-                "Show Notification",
-            );
+            // ui.checkbox(
+            //     &mut self.show_notification,
+            //     "Show Notification",
+            // );
+            if let Some(_val) = self.close_at {
+                ui.label(format!("time is waiting, {}", show));
+            }
+            ui.request_repaint();
         });
 
-        if self.show_notification && self.close_at >= Instant::now() {
+        // if show {
+
+        // let central_panel: FnMut = if show {
+            
+        // } else {
+        //     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT)).show(ui, |ui|{})
+        // };
+        
+        {
+            // viewport の生成
             ui.ctx().show_viewport_immediate(
                 egui::ViewportId::from_hash_of("notification"),
                 egui::ViewportBuilder::default()
                     .with_title("通知 - libe")
                     .with_position(self.notification_pos)
                     .with_inner_size([200.0, 100.0])
-                    .with_always_on_top(),
-                    |ui, _class| {
-                    egui::CentralPanel::default().show(ui, |ui|{
-                        ui.label("通知");
-                        ui.label(format!("text: {}", self.msg));
-                        if ui.input(|i| i.viewport().close_requested()){
-                            self.show_notification = false;
+                    .with_always_on_top()
+                    .with_transparent(true),
+                |ui, _class| {
+                    // egui::Panel::top("my_panel").show(ui, |ui|{
+                    //     ui.label("Hello, top!");
+                    // });
+                    ui.send_viewport_cmd(egui::ViewportCommand::Visible(show));
+                    egui::CentralPanel::default()
+                        .show(ui, |ui|{
+                            ui.label("通知");
+                            ui.label(format!("text: {}", self.msg));
+                            if ui.input(|i| i.viewport().close_requested()){
+                                self.close_at = None;
+                            }
+                            if let Some(val) = ui.input(|i| i.viewport().outer_rect.map(|r| r.min)) {
+                                self.notification_pos = val;
+                            }
                         }
-                        if let Some(val) = ui.input(|i| i.viewport().outer_rect.map(|r| r.min)) {
-                            self.notification_pos = val;
-                        }
-                    });
+                    )
                 },
             );
-        }else{
-            self.show_notification = false;
         }
+        // else{
+        //      self.show_notification = false;
+        // }
 
         while let Ok(cmd) = self.rx.try_recv(){
             match cmd{
                 AppCommand::PopUpNotification(msg) => self.popup(msg),
             }
-            self.close_at = Instant::now() + Duration::from_secs(5);
+            self.close_at = Some(Instant::now() + Duration::from_secs(5));
+            ui.request_repaint();
         }
-
-        ui.request_repaint_after(self.close_at - Instant::now());
+        if let Some(time) = self.close_at{
+            ui.request_repaint_after(time - Instant::now());
+        }
     }
 }
 
 impl Window{
     fn popup(&mut self, msg: String){
-        self.show_notification = true;
+        // self.show_notification = true;
         self.msg = msg;
     }
 }
 
-pub fn popup_notification(_text: &str){
-}
+// pub fn popup_notification(_text: &str){
+// }

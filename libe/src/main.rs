@@ -82,11 +82,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let (tx, rx) = mpsc::channel();
             let win = window::Window{
-                show_notification: false,
+                // show_notification: false,
                 pass_number: 123456,
                 notification_pos: Pos2{x: 1500.0, y: 800.0},
                 rx: rx,
-                close_at: std::time::Instant::now(),
+                close_at: None,
                 msg: String::from("TEST"),
             };
             let ctx = Arc::new(OnceLock::<egui::Context>::new());
@@ -95,7 +95,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
             thread::spawn(move || {
                 loop{
-                    let sleep_time = time::Duration::from_millis(5500);
+                    let sleep_time = time::Duration::from_millis(7000);
                     thread::sleep(sleep_time);
 
                     let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
@@ -105,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             });
 
-          let mut observe_task = tokio::spawn(observe::observe());
+            let mut observe_task = tokio::spawn(observe::observe());
             let _ = window::open(ctx, win);
 
             // let res = tokio::try_join!(cmd_task)?;
