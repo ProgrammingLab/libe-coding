@@ -9,6 +9,8 @@ use std::{
 use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
+mod window;
+
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
@@ -59,14 +61,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let cmd_task = tokio::spawn(
                 Command::new("cmd")
                     .current_dir("V:\\")
-                    .arg("/k")
-                    .arg("cls")
+                    // .arg("/k")
+                    // .arg("cls")
                     .status(),
             );
-            let start_task = tokio::spawn(start());
+            // let start_task = tokio::spawn(start());
+            let _ = window::open();
 
-            let res = tokio::try_join!(cmd_task, start_task)?;
-            res.0?;
+            cmd_task.await?;
+            // let res = tokio::try_join!(cmd_task)?;
+            // res.0?;
         }
     }
 
@@ -74,6 +78,4 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // 個々に動かしたいものを書く（ウィンドウ生成）
-async fn start() {
-    println!("HEY");
-}
+async fn start() {}
