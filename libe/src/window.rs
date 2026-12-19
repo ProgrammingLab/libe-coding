@@ -9,8 +9,8 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window ) -> eframe::Resul
     let options = eframe::NativeOptions{
         // [TODO]: 表示位置を調整
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([320.0, 240.0])
-            .with_resizable(false),
+            .with_inner_size([320.0, 240.0]),
+            //.with_resizable(false),
             // .with_decorations(false),
         ..Default::default()
     };
@@ -60,10 +60,10 @@ impl eframe::App for Window{
             egui::ViewportBuilder::default()
                 .with_title("通知 - libe")
                 .with_position(self.notification_pos)
-                .with_inner_size([200.0, 100.0])
-                .with_always_on_top()
-                .with_decorations(false)
-                .with_resizable(false),
+                .with_inner_size([200.0, 100.0]),
+                //.with_always_on_top()
+                //.with_decorations(false),
+                //.with_resizable(false),
             |ui, _class| {
                 // let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
                 // if area.drag_started_by(egui::PointerButton::Primary) {
@@ -71,10 +71,14 @@ impl eframe::App for Window{
                 // }
                 egui::Panel::top("notification").show(ui, |ui|{
                     ui.label("通知");
-                    let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
-                    if area.drag_started_by(egui::PointerButton::Primary) {
-                        ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                    }
+                    // let area = ui.interact(
+                    //     ui.max_rect(),
+                    //     ui.scope_id().with("drag"),
+                    //     egui::Sense::click_and_drag(),
+                    // );
+                    // if area.drag_started_by(egui::PointerButton::Primary) {
+                    //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    // }
                 });
                 egui::CentralPanel::default()
                     .show(ui, |ui|{
@@ -83,10 +87,14 @@ impl eframe::App for Window{
                         if ui.input(|i| i.viewport().close_requested()){
                             // ここが呼ばれることある？
                         }
-                        let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
-                        if area.drag_started_by(egui::PointerButton::Primary) {
-                            ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                        }
+                        // let area = ui.interact(
+                        //     ui.max_rect(),
+                        //     ui.scope_id().with("drag"),
+                        //     egui::Sense::click_and_drag(),
+                        // );
+                        // if area.drag_started_by(egui::PointerButton::Primary) {
+                        //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        // }
                     }
                 );
             },
@@ -103,7 +111,7 @@ impl eframe::App for Window{
 impl Window{
     fn popup(&mut self, msg: String){
         // self.show_notification = true;
-        self.msg = msg;
+        self.msg += (msg + "\n").as_str();
     }
 }
 
