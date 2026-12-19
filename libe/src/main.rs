@@ -1,5 +1,7 @@
 use std::{
     env,
+    fs::File,
+    io::Write,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -9,6 +11,7 @@ use std::{
 use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
+mod observe;
 mod websocket;
 mod window;
 
@@ -25,6 +28,8 @@ enum Commands {
         #[arg(short, long, default_value = "V")]
         drive: char,
     },
+    Init {},
+    Run {},
 }
 
 struct Mapping(String);
@@ -59,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let _mapping = Mapping(drive_str);
 
-            let cmd_task = tokio::spawn(
+            let mut cmd_task = tokio::spawn(
                 Command::new("cmd")
                     .current_dir("V:\\")
                     // .arg("/k")
@@ -67,11 +72,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .status(),
             );
             // let start_task = tokio::spawn(start());
+            let mut observe_task = tokio::spawn(observe::observe());
             let _ = window::open();
 
-            cmd_task.await?;
-            // let res = tokio::try_join!(cmd_task)?;
+            // cmd_task.await??;
+            // let res = tokio::try_join!(cmd_task, observe_task)?;
             // res.0?;
+
+            tokio::select! {
+                _ = (&mut cmd_task) => {
+                    observe_task.abort();
+                },
+                _ = (&mut observe_task) => {
+                    cmd_task.abort();
+                }
+            }
+        }
+        Commands::Init {} => {
+            mugi::init();
+        }
+        Commands::Run {} => {
+            mugi::run().unwrap();
         }
     }
 
