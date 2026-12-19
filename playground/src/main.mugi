@@ -1,4 +1,7 @@
-print("hello libe-coding!")
+print("hello libe-coding!");
 game_loop("aa", || {
-    draw_text("weeei", 100.0f32, 50.0f32, 40.0f32, WHITE)
-})
+    clear_background(MAGENTA);
+    for i in 0..100 {
+        draw_text("weeei", i*100.0, i*50.0, 40.0, hsl_to_rgb(i*0.01, 1.0, 0.5))
+    }
+});
