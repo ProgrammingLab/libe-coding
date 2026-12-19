@@ -55,8 +55,9 @@ pub mod quad_wrapper {
         mp::show_mouse(shown);
     }
 
-    pub fn mouse_position() -> (f32, f32) {
-        mp::mouse_position()
+    pub fn mouse_position() -> (f64, f64) {
+        let (x, y) = mp::mouse_position();
+        (x as f64, y as f64)
     }
 
     pub fn mouse_position_local() -> mp::Vec2 {
@@ -83,8 +84,9 @@ pub mod quad_wrapper {
         mp::touches_local()
     }
 
-    pub fn mouse_wheel() -> (f32, f32) {
-        mp::mouse_wheel()
+    pub fn mouse_wheel() -> (f64, f64) {
+        let temp = mp::mouse_wheel();
+        (temp.0 as f64, temp.1 as f64)
     }
 
     pub fn is_key_pressed(key_code: mp::KeyCode) -> bool {
@@ -167,8 +169,8 @@ pub mod quad_wrapper {
         mp::rand::srand(seed);
     }
 
-    pub fn rand() -> u32 {
-        mp::rand::rand()
+    pub fn rand() -> i64 {
+        mp::rand::rand() as i64
     }
 
     // end rand
@@ -338,6 +340,7 @@ pub mod quad_wrapper {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_arc(
         x: f64,
         y: f64,
@@ -504,8 +507,9 @@ pub mod quad_wrapper {
         mp::set_default_font(font);
     }
 
-    pub fn camera_font_scale(world_font_size: f64) -> (u16, f32, f32) {
-        mp::camera_font_scale(world_font_size as f32)
+    pub fn camera_font_scale(world_font_size: f64) -> (i64, f64, f64) {
+        let (font_size, font_scale, font_aspect) = mp::camera_font_scale(world_font_size as f32);
+        (font_size as i64, font_scale as f64, font_aspect as f64)
     }
     // end text
 
@@ -514,12 +518,12 @@ pub mod quad_wrapper {
         mp::draw_fps();
     }
 
-    pub fn get_fps() -> i32 {
-        mp::get_fps()
+    pub fn get_fps() -> i64 {
+        mp::get_fps() as i64
     }
 
-    pub fn get_frame_time() -> f32 {
-        mp::get_frame_time()
+    pub fn get_frame_time() -> f64 {
+        mp::get_frame_time() as f64
     }
 
     pub fn get_time() -> f64 {
@@ -532,16 +536,16 @@ pub mod quad_wrapper {
         mp::clear_background(color);
     }
 
-    pub fn screen_width() -> f32 {
-        mp::screen_width()
+    pub fn screen_width() -> f64 {
+        mp::screen_width() as f64
     }
 
-    pub fn screen_height() -> f32 {
-        mp::screen_height()
+    pub fn screen_height() -> f64 {
+        mp::screen_height() as f64
     }
 
-    pub fn screen_dpi_scale() -> f32 {
-        mp::screen_dpi_scale()
+    pub fn screen_dpi_scale() -> f64 {
+        mp::screen_dpi_scale() as f64
     }
 
     pub fn request_new_screen_size(width: f64, height: f64) {

@@ -1,10 +1,19 @@
 print("hello libe-coding!");
-let x = 100.0; // screen_width() / 2;
-let y = 100.0; // screen_height() / 2;
-let speed = 10.0;
+
+let flag_to_init = true;
+let x = ();
+let y = ();
+let speed = 100.0;
 
 game_loop("aa", || {
-    let dt = 1.0; // get_frame_time();
+    // only first
+    if flag_to_init {
+        flag_to_init = false;
+        x = screen_width() / 2;
+        y = screen_height() / 2;
+    }
+
+    let dt = get_frame_time();
 
     if is_key_down(KeyCode::D) {
         x += speed * dt;
@@ -21,5 +30,5 @@ game_loop("aa", || {
 
     clear_background(MAGENTA);
 
-    draw_circle(x,y,50.0,RED);
+    draw_circle(x, y, 50.0, RED);
 });
