@@ -238,16 +238,17 @@ const LANGUAGES = [
 function App() {
   const code = new URLSearchParams(window.location.search).get("code");
 
-  const editorRef = useRef<{ getValue: () => string } | null>(null);
+  const editorRef = useRef<{
+    getValue: () => string;
+    setValue: (v: string) => void;
+  } | null>(null);
   const [lang, setLang] = useState("javascript");
   const [dir, setDir] = useState<any>(null);
   const [changes, setChanges] = useState<FileMap>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [codeToGo, setCodeToGo] = useState("");
-  const [translatedMugi, setTranslatedMugi] = useState(
-    "// write your super characters here.",
-  );
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (!code) return;
@@ -294,19 +295,27 @@ function App() {
   //   alert(editorRef.current?.getValue());
   // }
 
+  async function post(path: string) {
+    const body = { lang, code: editorRef.current?.getValue() ?? "" };
+    setSending(true);
+    try {
+      return await axios.post(`${BASE}/${code}/viewer/${path}`, body);
+    } catch (e) {
+      const reason = axios.isAxiosError(e) ? e.response?.data || e.message : e;
+      alert(`失敗しました: ${reason}`);
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function sendSuperCharacters() {
-    await axios.post(
-      `http:/${window.location.pathname}${code}/viewer/super-characters`,
-      { lang: lang, code: editorRef.current?.getValue() },
-    );
+    if (await post("super-characters")) alert("送信しました");
   }
 
   async function sendNotMugiCode() {
-    const hoge = await axios.post(
-      `http:/${window.location.pathname}${code}/viewer/translate`,
-      { lang: lang, code: editorRef.current?.getValue() },
-    );
-    setTranslatedMugi(hoge.data.code);
+    const res = await post("translate");
+    if (!res) return;
+    editorRef.current?.setValue(res.data.code);
     setLang("mugi");
   }
 
@@ -393,7 +402,7 @@ function App() {
         <div className="min-h-0 flex-1">
           <Editor
             language={lang}
-            defaultValue={translatedMugi}
+            defaultValue="// write your super characters here."
             onMount={(editor) => {
               editorRef.current = editor;
             }}
@@ -403,13 +412,18 @@ function App() {
           />
         </div>
         <button
+          disabled={sending}
           onClick={() => {
             if (lang == "mugi") sendSuperCharacters();
             else sendNotMugiCode();
           }}
           className="shrink-0 rounded border border-red-900 bg-red-800 px-4 py-1 font-semibold  hover:bg-red-400"
         >
-          {lang == "mugi" ? "コードを送信！" : "コードをトランスパイル"}
+          {sending
+            ? "処理中…"
+            : lang == "mugi"
+              ? "コードを送信する"
+              : "コードをトランスパイルする"}
         </button>
       </section>
     </div>

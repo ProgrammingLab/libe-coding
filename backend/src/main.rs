@@ -78,7 +78,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let viewer_routes = Router::new()
         .route("/{code}/viewer/dir", get(viewer::get_dir))
         .route("/{code}/viewer/realtime", get(viewer::sse_handler))
-        .route("/{code}/viewer/translate", post(viewer::translator_handler))
+        .route(
+            "/{code}/viewer/translate",
+            post(translate::translator_handler),
+        )
         .route(
             "/{code}/viewer/super-characters",
             post(viewer::super_characters),

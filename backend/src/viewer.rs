@@ -80,39 +80,39 @@ pub async fn sse_handler(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
-pub async fn translator_handler(Path(code): Path<String>, Json(program): Json<Code>) {
-    let api_key =
-        std::env::var("TYPESAFE_API_KEY").expect("Set TYPESAFE_API_KEY environment variable");
-    let jev_client = TypeSafeClient::new(api_key).unwrap();
-    let api_key = std::env::var("OPENAI_API_KEY").expect("Set OPENAI_API_KEY environment variable");
-    let openai_client = OpenAIClient::new(api_key).unwrap();
-    {
-        let response = jev_client
-            .system_one(
-                format!("lang: {}\ncode:\n{}", program.lang, program.code),
-                [(
-                    "personal-information",
-                    Question::from(Noul::new("Does it contain personal information?")),
-                )],
-            )
-            .await
-            .unwrap();
+// pub async fn translator_handler(Path(code): Path<String>, Json(program): Json<Code>) {
+//     let api_key =
+//         std::env::var("TYPESAFE_API_KEY").expect("Set TYPESAFE_API_KEY environment variable");
+//     let jev_client = TypeSafeClient::new(api_key).unwrap();
+//     let api_key = std::env::var("OPENAI_API_KEY").expect("Set OPENAI_API_KEY environment variable");
+//     let openai_client = OpenAIClient::new(api_key).unwrap();
+//     {
+//         let response = jev_client
+//             .system_one(
+//                 format!("lang: {}\ncode:\n{}", program.lang, program.code),
+//                 [(
+//                     "personal-information",
+//                     Question::from(Noul::new("Does it contain personal information?")),
+//                 )],
+//             )
+//             .await
+//             .unwrap();
 
-        println!("{}", response.noul("personal-information").unwrap().noul);
-    }
-    {
-        let request = CreateResponseRequest::new_text(
-            "gpt-6.2-sol",
-            format!(
-                "what's this code(lang: {}):\n{}",
-                program.lang, program.code
-            ),
-        );
-        let response = openai_client.create_response_v2(&request).await.unwrap();
+//         println!("{}", response.noul("personal-information").unwrap().noul);
+//     }
+//     {
+//         let request = CreateResponseRequest::new_text(
+//             "gpt-6.2-sol",
+//             format!(
+//                 "what's this code(lang: {}):\n{}",
+//                 program.lang, program.code
+//             ),
+//         );
+//         let response = openai_client.create_response_v2(&request).await.unwrap();
 
-        println!("{:?}", response.output[0].content[0].text);
-    }
-}
+//         println!("{:?}", response.output[0].content[0].text);
+//     }
+// }
 
 pub async fn super_characters(
     Path(code): Path<String>,

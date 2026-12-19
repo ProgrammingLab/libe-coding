@@ -19,7 +19,7 @@ struct Output {
     has_problem: bool,
 }
 
-pub async fn translator_handler(Json(code): Json<Code>) -> Result<Json<Code>, String> {
+pub async fn translator_handler(Json(program): Json<Code>) -> Result<Json<Code>, String> {
     let api_key =
         std::env::var("TYPESAFE_API_KEY").expect("Set TYPESAFE_API_KEY environment variable");
     let jev_client = TypeSafeClient::new(api_key).unwrap();
@@ -29,7 +29,7 @@ pub async fn translator_handler(Json(code): Json<Code>) -> Result<Json<Code>, St
     let qi = {
         let response = jev_client
             .system_one(
-                format!("lang: {}\ncode:\n{}", code.lang, code.code),
+                format!("lang: {}\ncode:\n{}", program.lang, program.code),
                 QUESTIONS
                     .iter()
                     .enumerate()
@@ -67,7 +67,7 @@ pub async fn translator_handler(Json(code): Json<Code>) -> Result<Json<Code>, St
             "additionalProperties": false
         });
 
-        let md = std::fs::read_to_string("The Mugi Book.md").unwrap();
+        let md = include_str!("The Mugi Book.md");
         let additional_q = if qi < 13 {
             format!(
                 "<additional_question>{}</additional_question>",
@@ -81,7 +81,7 @@ pub async fn translator_handler(Json(code): Json<Code>) -> Result<Json<Code>, St
         } else {
             "has_problemはfalseで出力してください".to_string()
         };
-        let request = CreateResponseRequest::new_text("gpt-6.2-sol", format!("<reference>{}</reference>\n<lang>{}</lang>\n<code>{}</code>{}", md, code.lang, code.code, additional_q))
+        let request = CreateResponseRequest::new_text("gpt-6.2-sol", format!("<reference>{}</reference>\n<lang>{}</lang>\n<code>{}</code>{}", md, program.lang, program.code, additional_q))
         .with_instructions(format!("ユーザーの書いたcodeを、referenceに従ってMugi言語に翻訳してください。mugi言語はcodeに出力してください。{}", additional_a))
         .with_enhanced_tools(vec![WebSearchBuilder::new().build()])
         .with_strict_json_schema("output", schema);
