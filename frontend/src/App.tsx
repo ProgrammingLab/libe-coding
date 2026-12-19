@@ -1,25 +1,48 @@
-import { Editor } from '@monaco-editor/react';
-import { useRef, useState } from 'react';
-import './App.css';
+import { Editor } from "@monaco-editor/react";
+import { useRef, useState } from "react";
+import "./App.css";
+
+const url = "http://127.0.0.1:3000/realtime";
 
 function App() {
   const editorRef = useRef(null);
   const [lang, setLang] = useState("javascript");
+  const [text, setText] = useState("");
+  const eventSourceRef = useRef<EventSource | null>(null);
 
+  const sseHandle = () => {
+    if (eventSourceRef.current) return;
+
+    const eventSource = new EventSource(url);
+
+    eventSourceRef.current = eventSource;
+
+    eventSource.onmessage = (event) => {
+      setText(event.data);
+    };
+  };
+  sseHandle();
 
   function handleEditorDidMount(editor: any, monaco: any) {
     editorRef.current = editor;
   }
 
   function showValue() {
-    alert((editorRef.current as unknown as { getValue: () => void }).getValue());
+    alert(
+      (editorRef.current as unknown as { getValue: () => void }).getValue(),
+    );
   }
 
   return (
     <>
-      <div className='flex bg-black w-screen h-screen' >
-        <div className=' border-blue-900'>
-          <select id="lang" value={lang} onChange={e => setLang(e.target.value)} className='text-blue-300 border-blue-900 bg-black py-2 px-4'>
+      <div className="flex bg-black w-screen h-screen">
+        <div className=" border-blue-900">
+          <select
+            id="lang"
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            className="text-blue-300 border-blue-900 bg-black py-2 px-4"
+          >
             <option value="plaintext">plaintext</option>
             <option value="json">json</option>
             <option value="abap">abap</option>
@@ -43,12 +66,24 @@ function App() {
             <option value="flow9">flow9</option>
             <option value="fsharp">fsharp</option>
             <option value="freemarker2">freemarker2</option>
-            <option value="freemarker2.tag-angle.interpolation-dollar">freemarker2.tag-angle.interpolation-dollar</option>
-            <option value="freemarker2.tag-bracket.interpolation-dollar">freemarker2.tag-bracket.interpolation-dollar</option>
-            <option value="freemarker2.tag-angle.interpolation-bracket">freemarker2.tag-angle.interpolation-bracket</option>
-            <option value="freemarker2.tag-bracket.interpolation-bracket">freemarker2.tag-bracket.interpolation-bracket</option>
-            <option value="freemarker2.tag-auto.interpolation-dollar">freemarker2.tag-auto.interpolation-dollar</option>
-            <option value="freemarker2.tag-auto.interpolation-bracket">freemarker2.tag-auto.interpolation-bracket</option>
+            <option value="freemarker2.tag-angle.interpolation-dollar">
+              freemarker2.tag-angle.interpolation-dollar
+            </option>
+            <option value="freemarker2.tag-bracket.interpolation-dollar">
+              freemarker2.tag-bracket.interpolation-dollar
+            </option>
+            <option value="freemarker2.tag-angle.interpolation-bracket">
+              freemarker2.tag-angle.interpolation-bracket
+            </option>
+            <option value="freemarker2.tag-bracket.interpolation-bracket">
+              freemarker2.tag-bracket.interpolation-bracket
+            </option>
+            <option value="freemarker2.tag-auto.interpolation-dollar">
+              freemarker2.tag-auto.interpolation-dollar
+            </option>
+            <option value="freemarker2.tag-auto.interpolation-bracket">
+              freemarker2.tag-auto.interpolation-bracket
+            </option>
             <option value="go">go</option>
             <option value="graphql">graphql</option>
             <option value="handlebars">handlebars</option>
@@ -119,11 +154,16 @@ function App() {
             language={lang}
             defaultValue="// write your super characters here."
             onMount={handleEditorDidMount}
-            theme='vs-dark'
+            theme="vs-dark"
           />
         </div>
         <div>
-          <button onClick={showValue} className='bg-transparent text-blue-700 font-semibold hover:text-white py-2 px-4 border border-blue-900 hover:border-blue-500  rounded'>スパチャを送る</button>
+          <button
+            onClick={showValue}
+            className="bg-transparent text-blue-700 font-semibold hover:text-white py-2 px-4 border border-blue-900 hover:border-blue-500  rounded"
+          >
+            スパチャを送る
+          </button>
           <Editor
             height="90vh"
             width="50vw"
@@ -134,8 +174,9 @@ function App() {
 }
 run(10);
 `}
+            value={text}
             options={{ readOnly: true }}
-            theme='vs-dark'
+            theme="vs-dark"
           />
         </div>
       </div>
@@ -143,4 +184,4 @@ run(10);
   );
 }
 
-export default App
+export default App;

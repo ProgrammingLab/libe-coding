@@ -4,11 +4,14 @@ use axum::{
         WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
+    http::HeaderValue,
     response::{Html, IntoResponse},
     routing::{any, get, post},
 };
 use dotenvy::dotenv;
+use tower_http::cors::CorsLayer;
 
+mod sse;
 mod translate;
 mod websocket;
 
@@ -16,10 +19,14 @@ mod websocket;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().expect(".env file not found");
 
+    let origins = ["http://localhost:5173".parse::<HeaderValue>().unwrap()];
+
     let app = Router::new()
         .route("/", get(handler))
         .route("/ws", any(websocket::websocket_handler))
-        .route("/translate", post(translate::translator_handler));
+        .route("/translate", post(translate::translator_handler))
+        .route("/realtime", get(sse::sse_handler))
+        .layer(CorsLayer::new().allow_origin(origins));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
         .await
