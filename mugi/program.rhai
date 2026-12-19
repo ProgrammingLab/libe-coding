@@ -1,6 +1,6 @@
 print("hello, rhai!");
 let count = 0;
-quad("WOWOW", || {
+game_loop("WOWOW", || {
   count += 1;
   text(`${count}`, 20.0, 40.0);
 });
