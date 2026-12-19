@@ -6,6 +6,8 @@
 - axum
 - websocket
 - SSE
+- Jev
+- OpenAI
 
 ## frontend
 

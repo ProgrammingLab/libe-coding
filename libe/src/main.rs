@@ -1,5 +1,7 @@
 use std::{
     env,
+    fs::File,
+    io::Write,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -25,6 +27,8 @@ enum Commands {
         #[arg(short, long, default_value = "V")]
         drive: char,
     },
+    Init {},
+    Run {},
 }
 
 struct Mapping(String);
@@ -72,6 +76,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             cmd_task.await?;
             // let res = tokio::try_join!(cmd_task)?;
             // res.0?;
+        }
+        Commands::Init {} => {
+            mugi::init();
+        }
+        Commands::Run {} => {
+            mugi::run().unwrap();
         }
     }
 
