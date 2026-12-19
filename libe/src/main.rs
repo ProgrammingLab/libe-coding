@@ -78,19 +78,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let win = window::Window{
                 show_notification: false,
                 pass_number: 123456,
-                notification_pos: Pos2{x: 500.0, y: 500.0},
-                rx: rx
+                notification_pos: Pos2{x: 1500.0, y: 800.0},
+                rx: rx,
+                close_at: std::time::Instant::now(),
+                msg: String::from("TEST"),
             };
             let ctx = Arc::new(OnceLock::<egui::Context>::new());
             let ctx_for_thread = Arc::clone(&ctx);
             
+            // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
             thread::spawn(move || {
-                let sleep_time = time::Duration::from_millis(5000);
-                thread::sleep(sleep_time);
+                loop{
+                    let sleep_time = time::Duration::from_millis(5500);
+                    thread::sleep(sleep_time);
 
-                let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
-                if let Some(c) = ctx_for_thread.get(){
-                    c.request_repaint();
+                    let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
+                    if let Some(c) = ctx_for_thread.get(){
+                        c.request_repaint();
+                    }
                 }
             });
 
