@@ -2,7 +2,6 @@ use eframe::egui::{self, Pos2};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
 
 pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window ) -> eframe::Result{
     env_logger::init(); // env_loggerを使うとRUST_LOG=debugでstderrにログが出る
@@ -47,7 +46,7 @@ impl eframe::App for Window{
         egui::CentralPanel::default()
             .show(ui, |ui|{
                 ui.heading(format!("部屋番号: {}", self.pass_number));
-                let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
+                // let area = ui.allocate_rect(ui.available_rect_before_wrap(), egui::Sense::drag());
                 // if area.drag_started_by(egui::PointerButton::Primary) {
                 //     ui.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                 // }
