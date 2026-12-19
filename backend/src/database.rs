@@ -21,7 +21,13 @@ impl Database {
             .disable_statement_logging()
             .to_owned();
 
-        let pool = SqlitePoolOptions::new().connect_with(db_options).await?;
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .min_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect_with(db_options)
+            .await?;
 
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS rooms (

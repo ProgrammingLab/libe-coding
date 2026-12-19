@@ -48,6 +48,9 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
         .register_type_with_name::<MouseButton>("MouseButton")
         .register_static_module("MouseButton", exported_module!(enm::mouse_button).into());
     engine.set_max_operations(10000000);
+    engine.set_max_string_size(1_000_000);
+    engine.set_max_array_size(100_000);
+    engine.set_max_map_size(100_000);
     register_super(&mut engine)?;
 
     let ast = engine.compile_file(setting.project.main.into())?;
@@ -57,9 +60,16 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
         return Ok(());
     };
 
+    let mut last = String::new();
     macroquad::Window::new(&title, async move {
         loop {
-            let _ = function.call::<Dynamic>(&engine, &ast, ()).unwrap();
+            if let Err(e) = function.call::<Dynamic>(&engine, &ast, ()) {
+                let e = e.to_string();
+                if e != last {
+                    eprintln!("runtime error: {e}");
+                    last = e;
+                }
+            }
             next_frame().await;
         }
     });

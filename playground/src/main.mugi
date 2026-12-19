@@ -1,3 +1,3 @@
 print("hello libe-coding!");
-wow("w");
-hello("aaa");
+wow();
+sc::wowowo();

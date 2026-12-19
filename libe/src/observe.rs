@@ -14,7 +14,7 @@ use tokio_tungstenite::{
 
 use crate::window::AppCommand;
 
-const IGNORE: [&str; 4] = [".git", "target", "node_modules", ".env"];
+pub const IGNORE: [&str; 5] = [".git", "target", "node_modules", ".env", ".vscode"];
 
 fn relative_parts(path: &Path, root: &Path) -> Option<Vec<String>> {
     let parts: Vec<String> = path

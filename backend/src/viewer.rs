@@ -42,9 +42,10 @@ pub async fn get_dir(
     Path(code): Path<String>,
     Extension(state): Extension<Arc<State>>,
 ) -> Result<Json<RoomData>, StatusCode> {
-    let res = state.room.lock().unwrap().get(&code).unwrap().clone();
+    let res = state.room.lock().unwrap().get(&code).cloned();
+    res.map(Json).ok_or(StatusCode::NOT_FOUND)
     // トンでも実装だけど時間がないのでまたあとで修正せよ TODO:
-    Ok(Json(res))
+    // Ok(Json(res))
 }
 
 // pub async fn sse_handler() -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
@@ -114,15 +115,28 @@ pub async fn sse_handler(
 //     }
 // }
 
+fn check_mugi(code: &str) -> Result<(), String> {
+    let ast = rhai::Engine::new()
+        .compile(code)
+        .map_err(|e| format!("mugi syntax errror: {e}"))?;
+    Ok(())
+}
+
 pub async fn super_characters(
     Path(code): Path<String>,
     Extension(state): Extension<Arc<State>>,
     Json(program): Json<Code>,
-) -> Result<(), StatusCode> {
+) -> Result<(), (StatusCode, String)> {
+    check_mugi(&program.code).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    crate::translate::check_jev(&program.lang, &program.code).await?;
+
+    let offline = || {
+        (
+            StatusCode::NOT_FOUND,
+            "配信者が接続していません".to_string(),
+        )
+    };
     let streamer = state.streamers.lock().unwrap().get(&code).cloned();
-    let streamer = streamer.ok_or(StatusCode::NOT_FOUND)?;
-    streamer
-        .send(program)
-        .map_err(|_| StatusCode::NOT_FOUND)
-        .await
+    let streamer = streamer.ok_or_else(offline)?;
+    streamer.send(program).await.map_err(|_| offline())
 }

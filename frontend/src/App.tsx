@@ -141,7 +141,6 @@ function Tree({
 }
 
 const LANGUAGES = [
-  "plaintext",
   "mugi",
   "json",
   "abap",

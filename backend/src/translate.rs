@@ -1,4 +1,4 @@
-use axum::Json;
+use axum::{Json, http::StatusCode};
 use jev_sdk::{Noul, Question, TypeSafeClient};
 use openai_rust_sdk::{CreateResponseRequest, OpenAIClient, models::WebSearchBuilder};
 use serde::{Deserialize, Serialize};
@@ -19,43 +19,86 @@ struct Output {
     has_problem: bool,
 }
 
-pub async fn translator_handler(Json(program): Json<Code>) -> Result<Json<Code>, String> {
+pub async fn check_jev(lang: &str, code: &str) -> Result<usize, (StatusCode, String)> {
     let api_key =
         std::env::var("TYPESAFE_API_KEY").expect("Set TYPESAFE_API_KEY environment variable");
     let jev_client = TypeSafeClient::new(api_key).unwrap();
+    let response = jev_client
+        .system_one(
+            format!("lang: {}\ncode:\n{}", lang, code),
+            QUESTIONS
+                .iter()
+                .enumerate()
+                .map(|(i, q)| (i.to_string(), Question::from(Noul::new(*q))))
+                .collect::<Vec<_>>(),
+        )
+        .await
+        .unwrap();
+
+    let mut max_index = 10000;
+    let mut max_res = 0.0;
+    for (i, _) in QUESTIONS.iter().enumerate() {
+        let res = response.noul(&i.to_string()).unwrap().noul;
+        if res > 0.9 {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "配信に不適切な要素が含まれています。".to_string(),
+            ));
+        }
+        if res < 0.1 {
+            continue;
+        }
+        if max_res < res {
+            max_res = res;
+            max_index = i;
+        }
+    }
+    Ok(max_index)
+}
+
+pub async fn translator_handler(
+    Json(program): Json<Code>,
+) -> Result<Json<Code>, (StatusCode, String)> {
+    // let api_key =
+    //     std::env::var("TYPESAFE_API_KEY").expect("Set TYPESAFE_API_KEY environment variable");
+    // let jev_client = TypeSafeClient::new(api_key).unwrap();
     let api_key = std::env::var("OPENAI_API_KEY").expect("Set OPENAI_API_KEY environment variable");
     let openai_client = OpenAIClient::new(api_key).unwrap();
 
-    let qi = {
-        let response = jev_client
-            .system_one(
-                format!("lang: {}\ncode:\n{}", program.lang, program.code),
-                QUESTIONS
-                    .iter()
-                    .enumerate()
-                    .map(|(i, q)| (i.to_string(), Question::from(Noul::new(*q))))
-                    .collect::<Vec<_>>(),
-            )
-            .await
-            .unwrap();
+    // let qi = {
+    //     let response = jev_client
+    //         .system_one(
+    //             format!("lang: {}\ncode:\n{}", program.lang, program.code),
+    //             QUESTIONS
+    //                 .iter()
+    //                 .enumerate()
+    //                 .map(|(i, q)| (i.to_string(), Question::from(Noul::new(*q))))
+    //                 .collect::<Vec<_>>(),
+    //         )
+    //         .await
+    //         .unwrap();
 
-        let mut max_index = 10000;
-        let mut max_res = 0.0;
-        for (i, _) in QUESTIONS.iter().enumerate() {
-            let res = response.noul(&i.to_string()).unwrap().noul;
-            if res > 0.9 {
-                return Err("配信に不適切な要素が含まれています。".to_string());
-            }
-            if res < 0.1 {
-                continue;
-            }
-            if max_res < res {
-                max_res = res;
-                max_index = i;
-            }
-        }
-        max_index
-    };
+    //     let mut max_index = 10000;
+    //     let mut max_res = 0.0;
+    //     for (i, _) in QUESTIONS.iter().enumerate() {
+    //         let res = response.noul(&i.to_string()).unwrap().noul;
+    //         if res > 0.9 {
+    //             return Err((
+    //                 StatusCode::UNPROCESSABLE_ENTITY,
+    //                 "配信に不適切な要素が含まれています。".to_string(),
+    //             ));
+    //         }
+    //         if res < 0.1 {
+    //             continue;
+    //         }
+    //         if max_res < res {
+    //             max_res = res;
+    //             max_index = i;
+    //         }
+    //     }
+    //     max_index
+    // };
+    let qi = check_jev(&program.lang, &program.code).await?;
     {
         let schema = json!({
             "type": "object",
@@ -93,7 +136,10 @@ pub async fn translator_handler(Json(program): Json<Code>) -> Result<Json<Code>,
             .unwrap();
         let output: Output = serde_json::from_str(&response.output_text()).unwrap();
         if output.has_problem {
-            return Err("配信に不適切な要素が含まれています。".to_string());
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "配信に不適切な要素が含まれています。".to_string(),
+            ));
         }
         Ok(Json(Code {
             code: output.code,

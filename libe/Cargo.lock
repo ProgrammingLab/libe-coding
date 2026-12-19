@@ -681,6 +681,7 @@ dependencies = [
  "jev-sdk",
  "openai_rust_sdk",
  "rand 0.10.5",
+ "rhai",
  "serde",
  "serde_json",
  "sha2",

@@ -11,6 +11,7 @@ futures-util = "0.3.34"
 jev-sdk = "0.1.0"
 openai_rust_sdk = "3.0.2"
 rand = { version = "0.10.5", features = ["chacha"] }
+rhai = "1.27.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"

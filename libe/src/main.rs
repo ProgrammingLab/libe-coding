@@ -64,7 +64,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             })?;
 
             let drive_str = format!("{}:", drive);
-
+            let _ = Command::new("subst")
+                .args([&drive_str, "/D"])
+                .output()
+                .await;
             let status = Command::new("subst")
                 .arg(&drive_str)
                 .arg(env::current_dir()?)
@@ -90,6 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 serde_json::from_str(&resp.text().await.unwrap()).unwrap();
 
             let mut files: Vec<FileSystem> = Vec::new();
+
             collect_entries(".", &mut files).unwrap();
             println!("{:?}", files);
             let resp = client
@@ -99,6 +103,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .send()
                 .await?;
             println!("code:{}", res.code);
+
+            enable_auto_save().unwrap();
 
             // let _mapping = Mapping(drive_str, res.code, res.token);
             // let start_task = tokio::spawn(start());
@@ -162,16 +168,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn enable_auto_save() -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new(".vscode/settings.json");
+    let mut settings: serde_json::Map<String, serde_json::Value> = if path.exists() {
+        serde_json::from_str(&fs::read_to_string(path)?)?
+    } else {
+        Default::default()
+    };
+    settings.insert("files.autoSave".into(), "afterDelay".into());
+    settings.insert("files.autoSaveDelay".into(), 1000.into());
+
+    fs::create_dir_all(".vscode")?;
+    fs::write(path, serde_json::to_string_pretty(&settings)?)?;
+    Ok(())
+}
+
 fn collect_entries<P: AsRef<Path>>(root: P, out: &mut Vec<FileSystem>) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         let path = entry.path();
         let file_type = entry.file_type()?;
 
-        if file_type.is_file() {
+        if observe::IGNORE.contains(&entry.file_name().to_string_lossy().as_ref()) {
+            continue;
+        }
+
+        if file_type.is_file()
+            && let Ok(content) = fs::read_to_string(&path)
+        {
             out.push(FileSystem::File(StreamerFile {
                 name: path.file_name().unwrap().to_str().unwrap().to_string(),
-                content: fs::read_to_string(&path).unwrap(),
+                content,
             }));
         }
 

@@ -204,7 +204,7 @@ pub async fn remove_room(
         .await
         .unwrap();
 
-    state.room.lock().unwrap().remove(&code).unwrap();
+    state.room.lock().unwrap().remove(&code);
     Ok(())
 }
 
