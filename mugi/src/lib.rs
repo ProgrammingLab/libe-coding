@@ -1,5 +1,5 @@
 use inquire::Text;
-use macroquad::input::KeyCode;
+use macroquad::input::{KeyCode, MouseButton};
 use macroquad::window::next_frame;
 use rhai::{Engine, EvalAltResult, exported_module};
 use rhai::{FnPtr, plugin::*};
@@ -43,7 +43,10 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
     engine.register_global_module(quad_module.into());
     engine
         .register_type_with_name::<KeyCode>("KeyCode")
-        .register_static_module("KeyCode", exported_module!(enm::enm).into());
+        .register_static_module("KeyCode", exported_module!(enm::key_code).into());
+    engine
+        .register_type_with_name::<MouseButton>("MouseButton")
+        .register_static_module("MouseButton", exported_module!(enm::mouse_button).into());
 
     let ast = engine.compile_file(setting.project.main.into())?;
     engine.run_ast(&ast)?;

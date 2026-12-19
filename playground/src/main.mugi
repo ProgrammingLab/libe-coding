@@ -1,9 +1,56 @@
+fn setup_enemy() {
+    [
+        rand_regular() * screen_width(),
+        rand_regular() * screen_height()
+    ]
+}
+
+// returns [new_enemy_x, new_enemy_y, new_player_hp]
+fn update_enemy(player_x, player_y, player_hp, enemy_x, enemy_y) {
+    const SPEED = 500.0;
+
+    let dx = player_x - enemy_x;
+    let dy = player_y - enemy_y;
+    let dt = get_frame_time();
+
+    if sqrt(dx * dx + dy * dy) < 10.0 {
+        player_hp -= 1;
+    }
+
+    if abs(dx) > abs(dy) {
+        if dx > 0.0 {
+            enemy_x += SPEED * dt;
+        } else {
+            enemy_x -= SPEED * dt;
+        }
+    } else {
+        if dy > 0.0 {
+            enemy_y += SPEED * dt;
+        } else {
+            enemy_y -= SPEED * dt;
+        }
+    }
+
+    [enemy_x, enemy_y, player_hp]
+}
+
+fn draw_enemy(enemy_x, enemy_y) {
+    draw_circle(enemy_x, enemy_y, 50.0, MAGENTA);
+}
+
+
+// ここから本流コード
+
 print("hello libe-coding!");
 
 let flag_to_init = true;
 let x = ();
 let y = ();
 let speed = 1000.0;
+let player_hp = 10;
+
+let enemy_x = ();
+let enemy_y = ();
 
 let v = vec2(10.0, 20.0);
 print(get_x_vec2(v));
@@ -16,8 +63,13 @@ game_loop("TITLE", || {
         x = screen_width() / 2;
         y = screen_height() / 2;
         // set_fullscreen(true);
+        
+        let enemy = setup_enemy();
+        enemy_x = enemy[0];
+        enemy_y = enemy[1];
     }
 
+    // logic
     let dt = get_frame_time();
 
     if is_key_down(KeyCode::D) {
@@ -33,7 +85,23 @@ game_loop("TITLE", || {
         y -= speed * dt;
     }
 
+    // // enemy
+    let result = update_enemy(
+        x,
+        y,
+        player_hp,
+        enemy_x,
+        enemy_y
+    );
+
+    enemy_x = result[0];
+    enemy_y = result[1];
+    player_hp = result[2];
+
+    // draw
     clear_background(hsl_to_rgb(rand_regular(), 1.0, 0.1));
+
+    draw_enemy(enemy_x, enemy_y);
 
     draw_circle(x, y, 50.0, new_color( 1.0, 1.0, 1.0, 1.0));
 });

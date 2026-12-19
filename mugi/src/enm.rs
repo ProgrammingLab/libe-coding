@@ -2,7 +2,18 @@ use rhai::plugin::*;
 
 #[export_module]
 #[allow(non_upper_case_globals)]
-pub mod enm {
+pub mod mouse_button {
+    use macroquad::input::MouseButton;
+
+    pub const Left: MouseButton = MouseButton::Left;
+    pub const Middle: MouseButton = MouseButton::Middle;
+    pub const Right: MouseButton = MouseButton::Right;
+    pub const Unknown: MouseButton = MouseButton::Unknown;
+}
+
+#[export_module]
+#[allow(non_upper_case_globals)]
+pub mod key_code {
     use macroquad::input::KeyCode;
 
     pub const Space: KeyCode = KeyCode::Space;

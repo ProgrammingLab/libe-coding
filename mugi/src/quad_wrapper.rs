@@ -5,9 +5,6 @@ pub mod quad_wrapper {
     use macroquad::prelude as mp;
     use std::collections::HashSet;
 
-    // begin option
-    // end option
-
     // begin color
     pub const LIGHTGRAY: mp::Color = mp::LIGHTGRAY;
     pub const GRAY: mp::Color = mp::GRAY;
