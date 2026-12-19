@@ -1,4 +1,5 @@
 import { Editor } from "@monaco-editor/react";
+import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 
@@ -141,6 +142,7 @@ function Tree({
 
 const LANGUAGES = [
   "plaintext",
+  "mugi",
   "json",
   "abap",
   "apex",
@@ -242,6 +244,10 @@ function App() {
   const [changes, setChanges] = useState<FileMap>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [codeToGo, setCodeToGo] = useState("");
+  const [translatedMugi, setTranslatedMugi] = useState(
+    "// write your super characters here.",
+  );
 
   useEffect(() => {
     if (!code) return;
@@ -284,12 +290,57 @@ function App() {
   );
   const tree = useMemo(() => buildTree(Object.keys(files)), [files]);
 
-  function showValue() {
-    alert(editorRef.current?.getValue());
+  // function showValue() {
+  //   alert(editorRef.current?.getValue());
+  // }
+
+  async function sendSuperCharacters() {
+    await axios.post(
+      `http:/${window.location.pathname}${code}/viewer/super-characters`,
+      { lang: lang, code: editorRef.current?.getValue() },
+    );
+  }
+
+  async function sendNotMugiCode() {
+    const hoge = await axios.post(
+      `http:/${window.location.pathname}${code}/viewer/translate`,
+      { lang: lang, code: editorRef.current?.getValue() },
+    );
+    setTranslatedMugi(hoge.data.code);
+    setLang("mugi");
   }
 
   if (!code) {
-    return <p>?code=xxxxxx</p>;
+    return (
+      <div className="bg-red-800 w-screen h-screen">
+        <h1 className="text-9xl text-center align-middle font-bold text-orange-400 ">
+          ?code=xxxxxx
+        </h1>
+        <h2 className="text-7xl text-center align-middle font-bold text-orange-400 ">
+          ↓↓配信コード↓↓
+        </h2>
+        <input
+          type="text"
+          onChange={(e) => setCodeToGo(e.target.value)}
+          id="uow"
+          name="uow"
+          required
+          minLength={100}
+          maxLength={100}
+          size={10}
+          className="text-center w-screen text-9xl bg-white"
+        />
+        <br />
+        <button
+          onClick={() => {
+            window.location.assign(`/?code=${codeToGo}`);
+          }}
+          className="text-center w-screen text-7xl bg-black text-yellow-300 hover:bg-gray-400"
+        >
+          Go!
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -338,24 +389,28 @@ function App() {
               </option>
             ))}
           </select>
-          <button
-            onClick={showValue}
-            className="shrink-0 rounded border border-blue-900 bg-transparent px-4 py-1 font-semibold  hover:text-white"
-          >
-            コードを送信
-          </button>
         </div>
         <div className="min-h-0 flex-1">
           <Editor
             language={lang}
-            defaultValue="// write your super characters here."
+            defaultValue={translatedMugi}
             onMount={(editor) => {
               editorRef.current = editor;
             }}
             options={{ automaticLayout: true }}
             theme="vs-dark"
+            // className={lang == "mugi" ? "hidden" : ""}
           />
         </div>
+        <button
+          onClick={() => {
+            if (lang == "mugi") sendSuperCharacters();
+            else sendNotMugiCode();
+          }}
+          className="shrink-0 rounded border border-red-900 bg-red-800 px-4 py-1 font-semibold  hover:bg-red-400"
+        >
+          {lang == "mugi" ? "コードを送信！" : "コードをトランスパイル"}
+        </button>
       </section>
     </div>
   );
