@@ -1,7 +1,5 @@
 use std::{
     env,
-    fs::File,
-    io::Write,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},

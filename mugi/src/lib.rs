@@ -1,14 +1,12 @@
 use inquire::Text;
 use macroquad::input::KeyCode;
 use macroquad::window::next_frame;
-use macroquad::{color::Color, shapes::draw_circle};
 use rhai::{Engine, EvalAltResult, exported_module};
 use rhai::{FnPtr, plugin::*};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs::File;
-use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::io::Read;
 use std::rc::Rc;
 mod enm;
 mod quad_wrapper;
@@ -56,7 +54,7 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
 
     macroquad::Window::new(&title, async move {
         loop {
-            function.call::<Dynamic>(&engine, &ast, ()).unwrap();
+            let _ = function.call::<Dynamic>(&engine, &ast, ()).unwrap();
             next_frame().await;
         }
     });

@@ -1,10 +1,6 @@
 use axum::{
     Router,
-    extract::{
-        WebSocketUpgrade,
-        ws::{Message, WebSocket},
-    },
-    response::{Html, IntoResponse},
+    response::Html,
     routing::{any, get, post},
 };
 use dotenvy::dotenv;
