@@ -128,7 +128,12 @@ function App() {
             height="90vh"
             width="50vw"
             defaultLanguage="rhai"
-            defaultValue="awesome code"
+            defaultValue={`fn run(a) {
+    let b = a + 1;
+    print("Hello world! a = " + a);
+}
+run(10);
+`}
             options={{ readOnly: true }}
             theme='vs-dark'
           />
