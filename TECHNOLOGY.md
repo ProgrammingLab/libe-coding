@@ -4,6 +4,10 @@
 
 - Rust
 - axum
+- websocket
+- SSE
+- Jev
+- OpenAI
 
 ## frontend
 
@@ -15,8 +19,10 @@
 ## libe
 
 - Rust
+- egui
 
 ## mugi
 
 - Rust
 - Rhai
+- macroquad
