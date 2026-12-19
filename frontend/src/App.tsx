@@ -342,7 +342,7 @@ function App() {
             onClick={showValue}
             className="shrink-0 rounded border border-blue-900 bg-transparent px-4 py-1 font-semibold  hover:text-white"
           >
-            コードを送信！
+            コードを送信
           </button>
         </div>
         <div className="min-h-0 flex-1">

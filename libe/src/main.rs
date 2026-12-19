@@ -107,7 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (tx, rx) = mpsc::channel();
             let win = window::Window {
                 // show_notification: false,
-                pass_number: 123456,
+                pass_number: res.code.clone(),
                 notification_pos: Pos2 {
                     x: 1500.0,
                     y: 400.0,
