@@ -10,7 +10,6 @@ use clap::{Parser, Subcommand};
 use tokio::process::Command;
 
 mod window;
-// mod notification;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -68,7 +67,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             // let start_task = tokio::spawn(start());
             let _ = window::open();
-            // let _ = notification::open();
 
             let _ = cmd_task.await?;
             // let res = tokio::try_join!(cmd_task)?;
