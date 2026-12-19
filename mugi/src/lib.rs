@@ -1,4 +1,5 @@
 use inquire::Text;
+use macroquad::input::KeyCode;
 use macroquad::window::next_frame;
 use macroquad::{color::Color, shapes::draw_circle};
 use rhai::{Engine, EvalAltResult, exported_module};
@@ -9,6 +10,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::rc::Rc;
+mod enm;
 mod quad_wrapper;
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -41,6 +43,9 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
         *app1.borrow_mut() = Some((title.to_string(), function))
     });
     engine.register_global_module(quad_module.into());
+    engine
+        .register_type_with_name::<KeyCode>("KeyCode")
+        .register_static_module("KeyCode", exported_module!(enm::enm).into());
 
     let ast = engine.compile_file(setting.project.main.into())?;
     engine.run_ast(&ast)?;
