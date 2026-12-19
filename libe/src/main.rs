@@ -86,7 +86,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 pass_number: 123456,
                 notification_pos: Pos2{x: 1500.0, y: 800.0},
                 rx: rx,
-                close_at: None,
                 msg: String::from("TEST"),
             };
             let ctx = Arc::new(OnceLock::<egui::Context>::new());
