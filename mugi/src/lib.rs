@@ -9,16 +9,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::rc::Rc;
-
-#[export_module]
-mod quad_wrapper {
-    use macroquad::{color::WHITE, text::draw_text, window::next_frame};
-    use rhai::FnPtr;
-
-    pub fn text(s: &str, x: f64, y: f64) {
-        draw_text(s, x as f32, y as f32, 32.0, WHITE);
-    }
-}
+mod quad_wrapper;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Project {
@@ -41,7 +32,7 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
     let setting: Setting = toml::from_str(&contents).unwrap();
 
     let mut engine = Engine::new();
-    let quad_module = exported_module!(quad_wrapper);
+    let quad_module = exported_module!(quad_wrapper::quad_wrapper);
 
     // macroquadを無理やり使えるようにする
     let app: Rc<RefCell<Option<(String, FnPtr)>>> = Rc::default();

@@ -1,1 +1,4 @@
 print("hello libe-coding!")
+game_loop("aa", || {
+    draw_text("weeei", 100.0f32, 50.0f32, 40.0f32, WHITE)
+})
