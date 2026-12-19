@@ -1,4 +1,5 @@
 import { Editor } from "@monaco-editor/react";
+import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 
@@ -243,6 +244,7 @@ function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [codeToGo, setCodeToGo] = useState("");
+  const [translatedMugi, setTranslatedMugi] = useState("// write your super characters here.");
 
 
   useEffect(() => {
@@ -286,8 +288,18 @@ function App() {
   );
   const tree = useMemo(() => buildTree(Object.keys(files)), [files]);
 
-  function showValue() {
-    alert(editorRef.current?.getValue());
+  // function showValue() {
+  //   alert(editorRef.current?.getValue());
+  // }
+
+  async function sendSuperCharacters() {
+    await axios.post(`http:/${window.location.pathname}${code}/viewer/super-characters`, { lang: lang, code: editorRef.current?.getValue() });
+  }
+
+  async function sendNotMugiCode() {
+    const hoge = await axios.post(`http:/${window.location.pathname}${code}/viewer/translate`, { lang: lang, code: editorRef.current?.getValue() });
+    setTranslatedMugi(hoge.data.code);
+    setLang("mugi");
   }
 
   if (!code) {
@@ -347,24 +359,25 @@ function App() {
               </option>
             ))}
           </select>
-          <button
-            onClick={showValue}
-            className="shrink-0 rounded border border-blue-900 bg-transparent px-4 py-1 font-semibold  hover:text-white"
-          >
-            コードを送信！
-          </button>
         </div>
         <div className="min-h-0 flex-1">
           <Editor
             language={lang}
-            defaultValue="// write your super characters here."
+            defaultValue={translatedMugi}
             onMount={(editor) => {
               editorRef.current = editor;
             }}
             options={{ automaticLayout: true }}
             theme="vs-dark"
+          // className={lang == "mugi" ? "hidden" : ""}
           />
         </div>
+        <button
+          onClick={() => { if (lang == "mugi") sendSuperCharacters(); else sendNotMugiCode(); }}
+          className="shrink-0 rounded border border-red-900 bg-red-800 px-4 py-1 font-semibold  hover:bg-red-400"
+        >
+          {lang == "mugi" ? "コードを送信！" : "コードをトランスパイル"}
+        </button>
       </section>
     </div>
   );
