@@ -70,26 +70,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     //     .layer(Extension(Arc::new(state)));
 
     let streamer_routes = Router::new()
-        .route("/{code}/streamer/files", post(streamer::post_files))
-        .route("/{code}/streamer/ws", any(streamer::websocket_handler))
-        .route("/{code}/streamer/remove-room", post(streamer::remove_room));
+        .route("/api/{code}/streamer/files", post(streamer::post_files))
+        .route("/api/{code}/streamer/ws", any(streamer::websocket_handler))
+        .route(
+            "/api/{code}/streamer/remove-room",
+            post(streamer::remove_room),
+        );
     // .layer(middleware::from_fn(token_middleware));
 
     let viewer_routes = Router::new()
-        .route("/{code}/viewer/dir", get(viewer::get_dir))
-        .route("/{code}/viewer/realtime", get(viewer::sse_handler))
+        .route("/api/{code}/viewer/dir", get(viewer::get_dir))
+        .route("/api/{code}/viewer/realtime", get(viewer::sse_handler))
         .route(
-            "/{code}/viewer/translate",
+            "/api/{code}/viewer/translate",
             post(translate::translator_handler),
         )
         .route(
-            "/{code}/viewer/super-characters",
+            "/api/{code}/viewer/super-characters",
             post(viewer::super_characters),
         );
 
     let app = Router::new()
         // .route("/{code}/streamer/files", post(streamer::post_files))
-        .route("/create-room", post(room::create_room))
+        .route("/api/create-room", post(room::create_room))
         // .route("/ws", any(websocket::websocket_handler))
         // .route("/translate", post(translate::translator_handler))
         // .route("/realtime", get(sse::sse_handler))

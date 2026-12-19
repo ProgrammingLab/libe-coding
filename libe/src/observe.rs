@@ -83,7 +83,7 @@ pub async fn observe(url: &str, room: Room, notify: Sender<AppCommand>) {
                     path: parts.join("/"),
                     content,
                 };
-                println!("send: {:?}", change.path);
+                // println!("send: {:?}", change.path);
 
                 let json = serde_json::to_string(&change).unwrap();
                 if let Err(e) = write.send(Message::Text(json.into())).await {
