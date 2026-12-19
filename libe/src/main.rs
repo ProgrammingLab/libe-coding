@@ -9,11 +9,18 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use tokio::process::Command;
+use tokio::{process::Command, time::sleep};
 
 mod observe;
 mod websocket;
 mod window;
+
+use eframe::egui::{self, Pos2};
+use std::sync::mpsc::{self, Receiver};
+
+use std::sync::OnceLock;
+use std::thread;
+use std::time;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -72,8 +79,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .status(),
             );
             // let start_task = tokio::spawn(start());
-            let mut observe_task = tokio::spawn(observe::observe());
-            let _ = window::open();
+
+            let (tx, rx) = mpsc::channel();
+            let win = window::Window{
+                show_notification: false,
+                pass_number: 123456,
+                notification_pos: Pos2{x: 1500.0, y: 800.0},
+                rx: rx,
+                close_at: std::time::Instant::now(),
+                msg: String::from("TEST"),
+            };
+            let ctx = Arc::new(OnceLock::<egui::Context>::new());
+            let ctx_for_thread = Arc::clone(&ctx);
+            
+            // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
+            thread::spawn(move || {
+                loop{
+                    let sleep_time = time::Duration::from_millis(5500);
+                    thread::sleep(sleep_time);
+
+                    let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
+                    if let Some(c) = ctx_for_thread.get(){
+                        c.request_repaint();
+                    }
+                }
+            });
+
+          let mut observe_task = tokio::spawn(observe::observe());
+            let _ = window::open(ctx, win);
+
+            // let res = tokio::try_join!(cmd_task)?;
+            
 
             // cmd_task.await??;
             // let res = tokio::try_join!(cmd_task, observe_task)?;
@@ -100,4 +136,4 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // 個々に動かしたいものを書く（ウィンドウ生成）
-async fn start() {}
+// async fn start() {}
