@@ -47,6 +47,8 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
     engine
         .register_type_with_name::<MouseButton>("MouseButton")
         .register_static_module("MouseButton", exported_module!(enm::mouse_button).into());
+    engine.set_max_operations(10000000);
+    register_super(&mut engine)?;
 
     let ast = engine.compile_file(setting.project.main.into())?;
     engine.run_ast(&ast)?;
@@ -61,6 +63,28 @@ pub fn run() -> Result<(), Box<EvalAltResult>> {
             next_frame().await;
         }
     });
+    Ok(())
+}
+
+fn register_super(engine: &mut Engine) -> Result<(), Box<EvalAltResult>> {
+    let mut paths: Vec<std::path::PathBuf> = std::fs::read_dir("./src/super")
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "mugi"))
+        .collect();
+    paths.sort();
+
+    let mut all = rhai::AST::empty();
+    for path in paths {
+        match engine.compile_file(path.clone()) {
+            Ok(ast) => all = all.merge(&ast.clone_functions_only()),
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+    // マジで眠いです。
+    let module = rhai::Module::eval_ast_as_new(rhai::Scope::new(), &all, engine)?;
+    engine.register_static_module("sc", module.into());
     Ok(())
 }
 

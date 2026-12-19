@@ -75,6 +75,42 @@ impl RoomData {
         }
         None
     }
+
+    pub fn upsert(&mut self, path: &str, content: String) {
+        let mut parts: Vec<&str> = path.split('/').filter(|i| !i.is_empty()).collect();
+        let Some(file_name) = parts.pop() else { return };
+
+        let mut files = &mut self.files;
+        for name in parts {
+            let index = files
+                .iter()
+                .position(|f| matches!(f, FileSystem::Dir(d) if d.name == name))
+                .unwrap_or_else(|| {
+                    files.push(FileSystem::Dir(StreamerDir {
+                        name: name.to_string(),
+                        files: vec![],
+                    }));
+                    files.len() - 1
+                });
+            let FileSystem::Dir(dir) = &mut files[index] else {
+                unreachable!()
+            };
+            files = &mut dir.files;
+        }
+
+        for f in files.iter_mut() {
+            if let FileSystem::File(file) = f
+                && file.name == file_name
+            {
+                file.content = content;
+                return;
+            }
+        }
+        files.push(FileSystem::File(StreamerFile {
+            name: file_name.to_string(),
+            content,
+        }));
+    }
 }
 
 #[test]

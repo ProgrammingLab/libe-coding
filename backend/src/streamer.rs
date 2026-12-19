@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     State,
-    util_type::{FileChange, FileSystem, Room, RoomData},
+    util_type::{Code, FileChange, FileSystem, Room, RoomData},
 };
 use axum::{
     Extension, Json,
@@ -19,6 +19,7 @@ use axum::{
 use rand::{Rng, RngExt, rngs::StdRng};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, sync::Mutex};
+use tokio::sync::mpsc;
 
 async fn check_token(
     headers: HeaderMap,
@@ -104,6 +105,42 @@ pub async fn post_files(
 //         }
 //     })
 // }
+// pub async fn websocket_handler(
+//     headers: HeaderMap,
+//     Path(code): Path<String>,
+//     Extension(state): Extension<Arc<State>>,
+//     ws: WebSocketUpgrade,
+// ) -> Result<impl IntoResponse, StatusCode> {
+//     check_token(headers, code.clone(), Arc::clone(&state)).await?;
+//     let tx = state.channel(&code);
+
+//     Ok(ws.on_upgrade(async move |mut socket| {
+//         let (tx, mut rx) = mpsc::channel::<Code>();
+//         state
+//             .streamers
+//             .lock()
+//             .unwrap()
+//             .insert(code.clone(), tx.clone());
+
+//         while let Some(Ok(msg)) = socket.recv().await {
+//             let Message::Text(text) = msg else { continue };
+//             let Ok(change) = serde_json::from_str::<FileChange>(text.as_str()) else {
+//                 continue;
+//             };
+
+//             let mut rooms = state.room.lock().unwrap();
+//             if let Some(FileSystem::File(file)) = rooms
+//                 .get_mut(&code)
+//                 .and_then(|room| room.get_mut(change.path.clone()))
+//             {
+//                 file.content = change.content.clone();
+//                 let _ = tx.send(change);
+//             }
+//         }
+//         println!("Client disconnected");
+//     }))
+// }
+
 pub async fn websocket_handler(
     headers: HeaderMap,
     Path(code): Path<String>,
@@ -111,27 +148,47 @@ pub async fn websocket_handler(
     ws: WebSocketUpgrade,
 ) -> Result<impl IntoResponse, StatusCode> {
     check_token(headers, code.clone(), Arc::clone(&state)).await?;
-    let tx = state.channel(&code);
 
     Ok(ws.on_upgrade(async move |mut socket| {
-        while let Some(Ok(msg)) = socket.recv().await {
-            let Message::Text(text) = msg else { continue };
-            let Ok(change) = serde_json::from_str::<FileChange>(text.as_str()) else {
-                continue;
-            };
+        let (tx, mut rx) = mpsc::channel::<Code>(32);
+        state
+            .streamers
+            .lock()
+            .unwrap()
+            .insert(code.clone(), tx.clone());
 
-            let mut rooms = state.room.lock().unwrap();
-            if let Some(FileSystem::File(file)) = rooms
-                .get_mut(&code)
-                .and_then(|room| room.get_mut(change.path.clone()))
-            {
-                file.content = change.content.clone();
-                // 視聴者が 0 人だと Err になるが、問題ないので無視
-                let _ = tx.send(change);
+        loop {
+            tokio::select! {
+                msg = socket.recv() => match msg {
+                    Some(Ok(Message::Text(text))) => apply_change(&state, &code, text.as_str()),
+                    Some(Ok(_)) => {}
+                    _ => break,
+                },
+                Some(program) = rx.recv() => {
+                    let json = serde_json::to_string(&program).unwrap();
+                    if socket.send(Message::Text(json.into())).await.is_err() {
+                        break;
+                    }
+                }
             }
+        }
+
+        let mut streamers = state.streamers.lock().unwrap();
+        if streamers.get(&code).is_some_and(|t| t.same_channel(&tx)) {
+            streamers.remove(&code);
         }
         println!("Client disconnected");
     }))
+}
+
+fn apply_change(state: &State, code: &str, text: &str) {
+    let Ok(change) = serde_json::from_str::<FileChange>(text) else {
+        return;
+    };
+    if let Some(room) = state.room.lock().unwrap().get_mut(code) {
+        room.upsert(&change.path, change.content.clone());
+        let _ = state.channel(code).send(change);
+    }
 }
 
 pub async fn remove_room(

@@ -16,12 +16,13 @@ use axum::{
 };
 use dotenvy::dotenv;
 use sqlx::SqlitePool;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 use tower_http::cors::CorsLayer;
 
-use crate::util_type::{FileChange, RoomData};
+use crate::util_type::{Code, FileChange, RoomData};
 
 mod database;
+mod jev_question;
 mod room;
 mod sse;
 mod streamer;
@@ -34,6 +35,7 @@ struct State {
     pub db: database::Database,
     pub room: Arc<Mutex<HashMap<String, RoomData>>>,
     pub channels: Mutex<HashMap<String, broadcast::Sender<FileChange>>>,
+    pub streamers: Mutex<HashMap<String, mpsc::Sender<Code>>>,
 }
 
 impl State {
@@ -56,6 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db: database::Database::new().await?,
         room: Arc::new(Mutex::new(HashMap::new())),
         channels: Mutex::new(HashMap::new()),
+        streamers: Mutex::new(HashMap::new()),
     };
 
     // let app = Router::new()
@@ -89,7 +92,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // .route("/realtime", get(sse::sse_handler))
         .merge(streamer_routes)
         .merge(viewer_routes)
-        .layer(CorsLayer::new().allow_origin(origins))
+        .layer(
+            CorsLayer::new()
+                .allow_origin(origins)
+                .allow_headers([axum::http::header::CONTENT_TYPE]),
+        )
         .layer(Extension(Arc::new(state)))
         .layer(DefaultBodyLimit::max(50 * 1024 * 1024));
 

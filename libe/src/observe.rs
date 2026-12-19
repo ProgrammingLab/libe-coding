@@ -1,12 +1,18 @@
-use std::path::{Component, Path};
+use std::{
+    io::Write,
+    path::{Component, Path},
+    sync::mpsc::Sender,
+};
 
-use backend::util_type::{FileChange, Room};
+use backend::util_type::{Code, FileChange, Room};
 use futures_util::{SinkExt, StreamExt};
 use notify::{Event, EventKind, RecursiveMode, Watcher};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{client::IntoClientRequest, protocol::Message},
 };
+
+use crate::window::AppCommand;
 
 const IGNORE: [&str; 4] = [".git", "target", "node_modules", ".env"];
 
@@ -25,8 +31,21 @@ fn relative_parts(path: &Path, root: &Path) -> Option<Vec<String>> {
     (!parts.is_empty() && !ignored).then_some(parts)
 }
 
-pub async fn observe(url: &str, room: Room) {
+fn save_super(dir: &Path, code: &str) -> std::io::Result<()> {
+    for n in 1.. {
+        match std::fs::File::create_new(dir.join(format!("{n:03}.mugi"))) {
+            Ok(mut file) => return file.write_all(code.as_bytes()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
+pub async fn observe(url: &str, room: Room, notify: Sender<AppCommand>) {
     let root = std::env::current_dir().unwrap();
+    let super_dir = root.join("src/super");
+    std::fs::create_dir_all(&super_dir).unwrap();
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<notify::Result<Event>>();
     let mut watcher = notify::recommended_watcher(move |res| {
@@ -77,9 +96,19 @@ pub async fn observe(url: &str, room: Room) {
 
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = read.next().await {
-            if matches!(msg, Message::Close(_)) {
-                break;
-            }
+            let text = match msg {
+                Message::Text(text) => text,
+                Message::Close(_) => break,
+                _ => continue,
+            };
+            let Ok(program) = serde_json::from_str::<Code>(text.as_str()) else {
+                continue;
+            };
+            let text = match save_super(&super_dir, &program.code) {
+                Ok(()) => program.code,
+                Err(e) => format!("保存できませんでした、なぜ？: {e}"),
+            };
+            let _ = notify.send(AppCommand::PopUpNotification(text));
         }
     });
 

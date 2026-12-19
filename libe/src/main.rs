@@ -102,7 +102,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             // let _mapping = Mapping(drive_str, res.code, res.token);
             // let start_task = tokio::spawn(start());
-            let mut observe_task = tokio::spawn(observe::observe(URL, res.clone()));
+            let (notify_tx, notify_rx) = mpsc::channel();
+            let mut observe_task = tokio::spawn(observe::observe(URL, res.clone(), notify_tx));
 
             let (tx, rx) = mpsc::channel();
             let win = window::Window {
@@ -120,11 +121,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             // [TODO]: 通知が来ているときに募集ページ消すと、応答なしになってそう？
             thread::spawn(move || {
-                loop {
-                    let sleep_time = time::Duration::from_millis(10);
-                    thread::sleep(sleep_time);
-
-                    let _ = tx.send(window::AppCommand::PopUpNotification(String::from("hello")));
+                for cmd in notify_rx {
+                    let _ = tx.send(cmd);
                     if let Some(c) = ctx_for_thread.get() {
                         c.request_repaint();
                     }

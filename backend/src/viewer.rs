@@ -32,7 +32,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use axum::response::sse::{Event, KeepAlive, Sse};
-use futures_util::stream::{self, Stream};
+use futures_util::{
+    TryFutureExt,
+    stream::{self, Stream},
+};
 use tokio_stream::StreamExt as _;
 
 pub async fn get_dir(
@@ -111,4 +114,15 @@ pub async fn translator_handler(Path(code): Path<String>, Json(program): Json<Co
     }
 }
 
-pub async fn super_characters(Path(code): Path<String>, Json(program): Json<Code>) {}
+pub async fn super_characters(
+    Path(code): Path<String>,
+    Extension(state): Extension<Arc<State>>,
+    Json(program): Json<Code>,
+) -> Result<(), StatusCode> {
+    let streamer = state.streamers.lock().unwrap().get(&code).cloned();
+    let streamer = streamer.ok_or(StatusCode::NOT_FOUND)?;
+    streamer
+        .send(program)
+        .map_err(|_| StatusCode::NOT_FOUND)
+        .await
+}
