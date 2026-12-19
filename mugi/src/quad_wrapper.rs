@@ -173,6 +173,10 @@ pub mod quad_wrapper {
         mp::rand::rand() as i64
     }
 
+    pub fn rand_regular() -> f64 {
+        rand() as f64 / u32::MAX as f64
+    }
+
     // end rand
 
     // begin shapes

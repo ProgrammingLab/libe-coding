@@ -3,14 +3,15 @@ print("hello libe-coding!");
 let flag_to_init = true;
 let x = ();
 let y = ();
-let speed = 100.0;
+let speed = 1000.0;
 
-game_loop("aa", || {
+game_loop("TITLE", || {
     // only first
     if flag_to_init {
         flag_to_init = false;
         x = screen_width() / 2;
         y = screen_height() / 2;
+        // set_fullscreen(true);
     }
 
     let dt = get_frame_time();
@@ -28,7 +29,7 @@ game_loop("aa", || {
         y -= speed * dt;
     }
 
-    clear_background(MAGENTA);
+    clear_background(hsl_to_rgb(rand_regular(), 1.0, 0.1));
 
-    draw_circle(x, y, 50.0, RED);
+    draw_circle(x, y, 50.0, new_color( 1.0, 1.0, 1.0, 1.0));
 });
