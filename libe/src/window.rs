@@ -11,7 +11,8 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window) -> eframe::Result
         // [TODO]: 表示位置を調整
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([450.0, 300.0])
-            .with_position([1400.0, 50.0]),
+            .with_position([0.0, 0.0])
+            .with_always_on_top(),
         //.with_resizable(false),
         // .with_decorations(false),
         ..Default::default()
@@ -72,8 +73,8 @@ impl eframe::App for Window {
             egui::ViewportBuilder::default()
                 .with_title("通知 - libe")
                 .with_position(self.notification_pos)
-                .with_inner_size([280.0, 500.0]),
-            //.with_always_on_top()
+                .with_inner_size([280.0, 500.0])
+                .with_always_on_top(),
             //.with_decorations(false),
             //.with_resizable(false),
             |ui, _class| {

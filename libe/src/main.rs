@@ -117,7 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // show_notification: false,
                 pass_number: res.code.clone(),
                 notification_pos: Pos2 {
-                    x: 1500.0,
+                    x: 0.0,
                     y: 400.0,
                 },
                 rx: rx,
