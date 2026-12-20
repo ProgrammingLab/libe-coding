@@ -96,14 +96,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut files: Vec<FileSystem> = Vec::new();
 
             collect_entries(".", &mut files).unwrap();
-            println!("{:?}", files);
+            // println!("{:?}", files);
             let resp = client
                 .post(format!("https://{}/api/{}/streamer/files", URL, res.code))
                 .json(&RoomData { files })
                 .header("X-Token", &res.token)
                 .send()
                 .await?;
-            println!("code:{}", res.code);
+            // println!("code:{}", res.code);
 
             enable_auto_save().unwrap();
 
