@@ -3,7 +3,7 @@ import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 
-const BASE = "http://localhost:3000";
+// const BASE = "http://localhost:3000";
 
 type FileChange = { path: string | string[]; content: string };
 type FileMap = Record<string, string>;
@@ -126,11 +126,10 @@ function Tree({
             onClick={() => onSelect(node.path)}
             style={indent}
             title={node.path}
-            className={`block w-full truncate py-0.5 text-left ${
-              node.path === selected
-                ? "bg-blue-900 text-white"
-                : "hover:bg-gray-800"
-            }`}
+            className={`block w-full truncate py-0.5 text-left ${node.path === selected
+              ? "bg-blue-900 text-white"
+              : "hover:bg-gray-800"
+              }`}
           >
             {node.name}
           </button>
@@ -256,7 +255,7 @@ function App() {
     const fetchDir = async () => {
       setChanges({});
       try {
-        const res = await fetch(`${BASE}/${code}/viewer/dir`);
+        const res = await fetch(`/api/${code}/viewer/dir`);
         if (!res.ok) throw new Error(`error${res.status}`);
         const data = await res.json();
         if (!alive) return;
@@ -267,7 +266,7 @@ function App() {
       }
     };
 
-    const es = new EventSource(`${BASE}/${code}/viewer/realtime`);
+    const es = new EventSource(`/api/${code}/viewer/realtime`);
     es.onopen = fetchDir;
     es.onerror = () => setError("接続できませんでした");
     es.addEventListener("resync", fetchDir);
@@ -298,7 +297,7 @@ function App() {
     const body = { lang, code: editorRef.current?.getValue() ?? "" };
     setSending(true);
     try {
-      return await axios.post(`${BASE}/${code}/viewer/${path}`, body);
+      return await axios.post(`/api/${code}/viewer/${path}`, body);
     } catch (e) {
       const reason = axios.isAxiosError(e) ? e.response?.data || e.message : e;
       alert(`失敗しました: ${reason}`);
@@ -407,7 +406,7 @@ function App() {
             }}
             options={{ automaticLayout: true }}
             theme="vs-dark"
-            // className={lang == "mugi" ? "hidden" : ""}
+          // className={lang == "mugi" ? "hidden" : ""}
           />
         </div>
         <button

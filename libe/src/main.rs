@@ -49,11 +49,12 @@ impl Drop for Mapping {
     }
 }
 
-const URL: &str = "127.0.0.1:3000";
+const URL: &str = "libe.prolab.club"; // "127.0.0.1:3000";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
+
     match args.command {
         Commands::Start { drive } => {
             let running = Arc::new(AtomicBool::new(true));
@@ -80,13 +81,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut cmd_task = tokio::spawn(
                 Command::new("cmd")
                     .current_dir("V:\\")
-                    // .arg("/k")
-                    // .arg("cls")
+                    .arg("/k")
+                    .arg("cls")
                     .status(),
             );
             let client = reqwest::Client::new();
             let resp = client
-                .post(format!("http://{}/create-room", URL))
+                .post(format!("https://{}/api/create-room", URL))
                 .send()
                 .await?;
             let res: backend::util_type::Room =
@@ -95,14 +96,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut files: Vec<FileSystem> = Vec::new();
 
             collect_entries(".", &mut files).unwrap();
-            println!("{:?}", files);
+            // println!("{:?}", files);
             let resp = client
-                .post(format!("http://{}/{}/streamer/files", URL, res.code))
+                .post(format!("https://{}/api/{}/streamer/files", URL, res.code))
                 .json(&RoomData { files })
                 .header("X-Token", &res.token)
                 .send()
                 .await?;
-            println!("code:{}", res.code);
+            // println!("code:{}", res.code);
 
             enable_auto_save().unwrap();
 
@@ -152,7 +153,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             let _ = client
-                .post(format!("http://{}/{}/streamer/remove_room", URL, res.code))
+                .post(format!(
+                    "https://{}/api/{}/streamer/remove_room",
+                    URL, res.code
+                ))
                 .header("X-Token", &res.token)
                 .send()
                 .await?;

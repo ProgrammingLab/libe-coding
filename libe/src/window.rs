@@ -1,5 +1,6 @@
 use eframe::egui::WidgetText::RichText;
 use eframe::egui::{self, Pos2};
+use std::default;
 use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::mpsc::Receiver;
@@ -9,7 +10,7 @@ pub fn open(ctx: Arc<OnceLock<egui::Context>>, window: Window) -> eframe::Result
     let options = eframe::NativeOptions {
         // [TODO]: 表示位置を調整
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([450.0, 240.0])
+            .with_inner_size([450.0, 300.0])
             .with_position([1400.0, 50.0]),
         //.with_resizable(false),
         // .with_decorations(false),
@@ -57,6 +58,8 @@ impl eframe::App for Window {
                 ui.heading(
                     egui::RichText::new(format!("部屋番号 {}", self.pass_number)).size(75.0),
                 );
+                ui.hyperlink_to(egui::RichText::new(format!("https://libe.prolab.club/?code={}", self.pass_number)).size(20.0), format!("https://libe.prolab.club/?code={}", self.pass_number));
+                // egui::RichText::new(format!("https://libe.prolab.club/?code={}", self.pass_number)).size(20.0)
                 // ui.image(egui::include_image!(
                 //     "../assets/images/qrcode.png"
                 // ));
