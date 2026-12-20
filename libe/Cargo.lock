@@ -3280,6 +3280,7 @@ name = "libe"
 version = "0.1.0"
 dependencies = [
  "backend",
+ "chrono",
  "clap",
  "ctrlc",
  "eframe",

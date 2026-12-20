@@ -73,7 +73,7 @@ impl eframe::App for Window {
             egui::ViewportBuilder::default()
                 .with_title("通知 - libe")
                 .with_position(self.notification_pos)
-                .with_inner_size([280.0, 500.0])
+                .with_inner_size([450.0, 500.0])
                 .with_always_on_top(),
             //.with_decorations(false),
             //.with_resizable(false),

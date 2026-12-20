@@ -108,7 +108,7 @@ pub async fn observe(url: &str, room: Room, notify: Sender<AppCommand>) {
                 Ok(()) => program.code,
                 Err(e) => format!("保存できませんでした、なぜ？: {e}"),
             };
-            let _ = notify.send(AppCommand::PopUpNotification(text));
+            let _ = notify.send(AppCommand::PopUpNotification(format!("== SuperCharacterが届きました! [{}] ==\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S")) + text.as_str()));
         }
     });
 
